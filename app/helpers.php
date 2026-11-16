@@ -72,6 +72,55 @@ function getWebBanners()
     return $defaultBanners;
 }
 
+function getMaintenanceConfig()
+{
+    $default = [
+        'enabled' => false,
+        'whitelist_ips' => '127.0.0.1',
+        'message' => 'Kami sedang melakukan pemeliharaan dan peningkatan sistem untuk kenyamanan transaksi Anda. Silakan kembali beberapa saat lagi.',
+    ];
+
+    $jsonPath = storage_path('app/maintenance.json');
+    if (file_exists($jsonPath)) {
+        $decoded = json_decode(file_get_contents($jsonPath), true);
+        if (is_array($decoded)) {
+            return array_merge($default, $decoded);
+        }
+    }
+
+    return $default;
+}
+
+function getClientIpAddress()
+{
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+        return trim($_SERVER['HTTP_CF_CONNECTING_IP']);
+    }
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        return trim($ips[0]);
+    }
+    return request()->ip() ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+}
+
+function isMaintenanceActive()
+{
+    $config = getMaintenanceConfig();
+    if (empty($config['enabled'])) {
+        return false;
+    }
+
+    $clientIp = getClientIpAddress();
+    $rawWhitelist = $config['whitelist_ips'] ?? '';
+    $whitelistedIps = preg_split('/[\s,]+/', $rawWhitelist, -1, PREG_SPLIT_NO_EMPTY);
+
+    if (in_array($clientIp, $whitelistedIps, true)) {
+        return false;
+    }
+
+    return true;
+}
+
 function statusClass($status)
 {
     if($status == 'pending')

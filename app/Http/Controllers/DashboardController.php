@@ -217,6 +217,17 @@ class DashboardController extends Controller
             }
         }
 
+        // Process Maintenance Mode Settings
+        $maintenanceData = [
+            'enabled' => $request->has('maintenance_enabled') && $request->input('maintenance_enabled') == '1',
+            'whitelist_ips' => trim((string) $request->input('maintenance_whitelist_ips', '')),
+            'message' => trim((string) $request->input('maintenance_message', 'Kami sedang melakukan pemeliharaan dan peningkatan sistem untuk kenyamanan transaksi Anda. Silakan kembali beberapa saat lagi.')),
+        ];
+        file_put_contents(
+            storage_path('app/maintenance.json'),
+            json_encode($maintenanceData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        );
+
         $db = DB::table('settings');
         $db->update($data);
 

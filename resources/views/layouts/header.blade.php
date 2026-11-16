@@ -230,3 +230,83 @@
             <span class="visually-hidden">Loading...</span>
         </div>
     </div>
+
+    @if (isMaintenanceActive())
+        @php
+            $mtInfo = getMaintenanceConfig();
+        @endphp
+        <style>
+            body {
+                overflow: hidden !important;
+            }
+            .cyber-maintenance-overlay {
+                position: fixed;
+                inset: 0;
+                z-index: 9998;
+                background: rgba(8, 8, 14, 0.72);
+                backdrop-filter: blur(5px);
+                -webkit-backdrop-filter: blur(5px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 1.25rem;
+            }
+            .cyber-maintenance-box {
+                max-width: 520px;
+                width: 100%;
+                background: rgba(19, 19, 29, 0.92);
+                border: 1px solid rgba(255, 42, 133, 0.45);
+                border-radius: 22px;
+                padding: 2.25rem 1.75rem;
+                text-align: center;
+                box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), 0 0 40px rgba(255, 42, 133, 0.25);
+                position: relative;
+                overflow: hidden;
+            }
+            .cyber-maintenance-box::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 4px;
+                background: linear-gradient(90deg, transparent, #ff2a85, #ff7ab8, #ff2a85, transparent);
+            }
+            .cyber-maintenance-icon {
+                width: 76px;
+                height: 76px;
+                border-radius: 20px;
+                margin: 0 auto 1.25rem;
+                background: linear-gradient(135deg, rgba(255, 42, 133, 0.22) 0%, rgba(255, 42, 133, 0.05) 100%);
+                border: 1px solid rgba(255, 42, 133, 0.45);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 2rem;
+                color: #ff2a85;
+                box-shadow: 0 0 28px rgba(255, 42, 133, 0.35);
+            }
+        </style>
+        <div class="cyber-maintenance-overlay">
+            <div class="cyber-maintenance-box">
+                <div class="cyber-maintenance-icon">
+                    <i class="fa-solid fa-screwdriver-wrench fa-bounce"></i>
+                </div>
+                <span class="badge rounded-pill mb-2 px-3 py-1" style="background: rgba(255, 42, 133, 0.18); color: #ff7ab8; font-size: 0.72rem; letter-spacing: 0.8px;">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> SYSTEM MAINTENANCE
+                </span>
+                <h3 class="font-cyber fw-bold text-white mb-2">
+                    {{ $webSetting?->web_name ?? 'WEBSITE' }}<span class="text-pink">.</span> MAINTENANCE
+                </h3>
+                <p class="text-muted small mb-4" style="line-height: 1.7;">
+                    {{ $mtInfo['message'] ?? 'Kami sedang melakukan pemeliharaan dan peningkatan sistem untuk kenyamanan transaksi Anda. Silakan kembali beberapa saat lagi.' }}
+                </p>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="https://api.whatsapp.com/send/?phone={{ webSetting()->web_phone }}&text=Hallo+Admin&type=phone_number&app_absent=0"
+                        target="_blank" class="btn btn-primary rounded-pill px-4 py-2">
+                        <i class="fa-brands fa-whatsapp me-1"></i> Hubungi Admin WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif

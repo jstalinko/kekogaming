@@ -178,13 +178,93 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Maintenance Mode & Whitelist IP Card -->
+        @php
+            $mtConfig = getMaintenanceConfig();
+            $myIp = getClientIpAddress();
+        @endphp
+        <div class="cyber-step-card mb-4">
+            <div class="cyber-step-header flex-wrap gap-2">
+                <div class="cyber-step-title-group">
+                    <span class="cyber-step-number"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                    <div>
+                        <h5 class="cyber-step-title">Pengaturan Mode Maintenance & Whitelist IP</h5>
+                        <small class="text-muted" style="font-size: 0.78rem;">Aktifkan overlay transparan maintenance di halaman depan dan atur daftar IP yang diizinkan mengakses penuh</small>
+                    </div>
+                </div>
+                <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="maintenance_enabled"
+                        name="maintenance_enabled" value="1" style="width: 3rem; height: 1.5rem; cursor: pointer;"
+                        {{ !empty($mtConfig['enabled']) ? 'checked' : '' }}>
+                    <label class="form-check-label fw-bold {{ !empty($mtConfig['enabled']) ? 'text-pink-light' : 'text-muted' }}"
+                        for="maintenance_enabled" id="mtStatusLabel" style="cursor: pointer;">
+                        {{ !empty($mtConfig['enabled']) ? 'MAINTENANCE ON' : 'MAINTENANCE OFF' }}
+                    </label>
+                </div>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                            <label for="maintenance_whitelist_ips" class="form-label small fw-semibold text-light mb-0">
+                                Whitelist IP (Bypass Maintenance)
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;"
+                                onclick="addMyIpToWhitelist('{{ $myIp }}')">
+                                <i class="fa-solid fa-plus text-pink me-1"></i>Tambah IP Saya ({{ $myIp }})
+                            </button>
+                        </div>
+                        <textarea name="maintenance_whitelist_ips" id="maintenance_whitelist_ips" rows="4" class="form-control"
+                            placeholder="Pisahkan dengan koma atau baris baru, contoh: 127.0.0.1, 103.120.10.1">{{ $mtConfig['whitelist_ips'] ?? '' }}</textarea>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
+                            * Pengunjung dengan IP di dalam daftar ini tetap dapat mengakses website secara normal tanpa terhalang layar maintenance.
+                        </small>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="maintenance_message" class="form-label small fw-semibold text-light mb-1">
+                            Pesan Tampilan Maintenance
+                        </label>
+                        <textarea name="maintenance_message" id="maintenance_message" rows="4" class="form-control"
+                            placeholder="Masukkan pesan informasi maintenance untuk pengunjung...">{{ $mtConfig['message'] ?? '' }}</textarea>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
+                            * Pesan ini ditampilkan di tengah overlay transparan di atas halaman website saat mode maintenance menyala.
+                        </small>
+                    </div>
+                </div>
 
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary w-100 py-3 fs-6">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Simpan Semua Pengaturan & Slider Banner
+                        <i class="fa-solid fa-floppy-disk me-2"></i> Simpan Semua Pengaturan Website
                     </button>
                 </div>
             </div>
         </div>
     </form>
+
+    <script>
+        function addMyIpToWhitelist(ip) {
+            var el = document.getElementById('maintenance_whitelist_ips');
+            var current = el.value.trim();
+            var list = current ? current.split(/[\s,]+/) : [];
+            if (list.indexOf(ip) === -1) {
+                el.value = current ? (current + ', ' + ip) : ip;
+            }
+        }
+        document.getElementById('maintenance_enabled')?.addEventListener('change', function() {
+            var lbl = document.getElementById('mtStatusLabel');
+            if (this.checked) {
+                lbl.textContent = 'MAINTENANCE ON';
+                lbl.classList.remove('text-muted');
+                lbl.classList.add('text-pink-light');
+            } else {
+                lbl.textContent = 'MAINTENANCE OFF';
+                lbl.classList.remove('text-pink-light');
+                lbl.classList.add('text-muted');
+            }
+        });
+    </script>
 @endsection
