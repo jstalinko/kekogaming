@@ -1,0 +1,75 @@
+@extends('_lyt.app')
+
+@section('content')
+    @if (session('success'))
+        <div class="alert alert-success rounded-3 border-0 mb-3" style="background: rgba(25, 135, 84, 0.2); color: #75b798;">
+            <i class="fa-solid fa-circle-check me-2"></i>{{ session('success') }}
+        </div>
+    @endif
+
+    <div class="cyber-step-card">
+        <div class="cyber-step-header flex-wrap gap-2">
+            <div class="cyber-step-title-group">
+                <span class="cyber-step-number"><i class="fa-solid fa-gamepad"></i></span>
+                <div>
+                    <h5 class="cyber-step-title">All Services</h5>
+                    <small class="text-muted" style="font-size: 0.78rem;">Daftar kategori game & layanan digital yang aktif</small>
+                </div>
+            </div>
+            <a href="{{ route('adminpanel.services.add') }}" class="btn btn-sm btn-primary px-3">
+                <i class="fa fa-plus me-1"></i> Add Service
+            </a>
+        </div>
+        <div class="card-body p-3 p-md-4 table-responsive">
+            <table class="table table-hover align-middle text-white">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Service Info</th>
+                        <th>Category</th>
+                        <th>Required Form Fields</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($services as $ser)
+                        <tr>
+                            <td class="text-muted">{{ $loop->iteration }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="{{ $ser->image }}" class="rounded-3"
+                                        style="width: 56px; height: 56px; object-fit: cover; border: 1px solid rgba(255,42,133,0.35);"
+                                        alt="{{ $ser->name }}">
+                                    <div>
+                                        <h6 class="fw-bold text-white mb-0">{{ $ser->name }}</h6>
+                                        <small class="text-muted">{{ $ser->slug }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill" style="background: rgba(255,42,133,0.16); color: #ff7ab8;">
+                                    {{ strtoupper($ser->category) }}
+                                </span>
+                            </td>
+                            <td class="small text-light">
+                                <code>{{ implode(', ', json_decode($ser->form_fields, true)) }}</code>
+                            </td>
+                            <td class="small text-muted">{{ $ser->created_at }}</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <a href="/adminpanel/services/{{ $ser->id }}/edit" class="btn btn-sm btn-primary">
+                                        <i class="fa fa-edit"></i>
+                                    </a>
+                                    <a href="/adminpanel/services/{{ $ser->id }}/delete" class="btn btn-sm btn-outline-danger">
+                                        <i class="fa fa-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+@endsection

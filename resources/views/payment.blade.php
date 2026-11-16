@@ -1,0 +1,279 @@
+@extends('layouts.app')
+
+@section('content')
+    @php
+        $dd = json_decode($order->data, true);
+        if ($order->product?->service?->slug == 'mobile-legends-paket-a') {
+            $valgame = 'mobile-legends';
+        } else {
+            $valgame = $order->product?->service?->slug;
+        }
+    @endphp
+    <input type="hidden" id="codegame" value="{{ $valgame }}">
+    <input type="hidden" id="data_0" value="{{ @$dd[0] }}">
+    <input type="hidden" id="data_1" value="{{ @$dd[1] }}">
+
+    <!-- Invoice Content -->
+    <div class="container my-3">
+        <div class="cyber-step-card" id="invoice">
+            <!-- Invoice Top Header -->
+            <div class="cyber-step-header flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="cyber-step-number"><i class="fa-solid fa-receipt"></i></span>
+                    <div>
+                        <small class="text-muted d-block" style="font-size: 0.74rem;">NOMOR INVOICE (KLIK UNTUK SALIN)</small>
+                        <h5 class="fw-bold text-white mb-0 font-cyber d-flex align-items-center gap-2" style="cursor:pointer"
+                            onclick="coffy('{{ $order->invoice }}')">
+                            <span>#{{ $order->invoice }}</span>
+                            <i class="fa-regular fa-copy text-pink fs-6"></i>
+                        </h5>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                        onclick="coffy('{{ url('/payment/' . $order->invoice) }}')">
+                        <i class="fa-solid fa-share-nodes text-pink me-1"></i> Bagikan
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                        onclick="window.location.reload()">
+                        <i class="fa-solid fa-rotate text-pink me-1"></i> Refresh
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="printinvoice()">
+                        <i class="fa-solid fa-print me-1"></i> Cetak
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body p-3 p-md-4 text-white">
+                <div class="row g-4">
+                    <!-- Left Column: Detail Transaksi & Rincian Harga -->
+                    <div class="col-lg-6">
+                        <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07);">
+                            <h6 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-circle-info text-pink"></i> Detail Transaksi
+                            </h6>
+
+                            <div class="table-responsive">
+                                <table class="table table-borderless align-middle mb-0 text-white">
+                                    <tbody>
+                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                            <td class="text-muted small py-2">Layanan / Produk</td>
+                                            <td class="fw-bold text-end py-2">
+                                                {{ $order->product?->service?->name }} - <span class="text-pink-light">{{ $order->product?->item }}</span>
+                                            </td>
+                                        </tr>
+                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                            <td class="text-muted small py-2">Data Tujuan</td>
+                                            <td class="fw-semibold text-end py-2">
+                                                {{ @implode(' | ', json_decode($order->data)) }} <span id="detailData" class="text-pink-light">--</span>
+                                            </td>
+                                        </tr>
+                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                            <td class="text-muted small py-2">Metode Pembayaran</td>
+                                            <td class="fw-semibold text-end py-2" id="payment_method">{{ $order->payment_method }}</td>
+                                        </tr>
+                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                            <td class="text-muted small py-2">Status Pembayaran</td>
+                                            <td class="text-end py-2">{!! badgeStatusBayar($order->status) !!}</td>
+                                        </tr>
+                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                            <td class="text-muted small py-2">Status Pesanan</td>
+                                            <td class="text-end py-2">{!! badgeStatusOrder($order->order_status) !!}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted small py-2">Keterangan / SN</td>
+                                            <td class="text-end py-2 small">{{ $order->note ?: '-' }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="mt-3 pt-3 border-top" style="border-color: rgba(255, 42, 133, 0.25) !important;">
+                                <h6 class="fw-bold text-white mb-2 small text-uppercase" style="letter-spacing: 0.6px;">
+                                    <i class="fa-solid fa-wallet text-pink me-1"></i> Rincian Pembayaran
+                                </h6>
+                                <div class="d-flex justify-content-between small text-muted mb-1">
+                                    <span>Harga Produk</span>
+                                    <span class="text-white">{{ rupiah($order->product->price) }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-muted mb-2">
+                                    <span>Biaya Merchant</span>
+                                    <span class="text-white">{{ rupiah($order->fee) }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 mt-2"
+                                    style="background: rgba(255, 42, 133, 0.12); border: 1px solid rgba(255, 42, 133, 0.35);">
+                                    <span class="fw-bold text-white">Total Pembayaran</span>
+                                    <span class="fw-bold fs-5 text-pink-light font-cyber" style="cursor: pointer;"
+                                        onclick="coffy('{{ $order->total }}')" title="Klik untuk salin nominal">
+                                        {{ rupiah($order->total) }} <i class="fa-regular fa-copy ms-1 fs-6"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Kode Pembayaran / QRIS & Petunjuk -->
+                    <div class="col-lg-6">
+                        <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07);">
+                            <h6 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-qrcode text-pink"></i> Instruksi & Kode Pembayaran
+                            </h6>
+
+                            <div class="p-3 rounded-3 mb-3 text-center"
+                                style="background: #0d0d15; border: 1px solid rgba(255, 42, 133, 0.25);">
+                                <small class="text-muted d-block mb-1">Metode: <strong class="text-white" id="metode_bayar">{{ $order->payment_method }}</strong></small>
+                                <small class="text-muted d-block mb-2">Nomor Tujuan / Kode Bayar / QRIS:</small>
+                                <div id="pay_code" class="fw-bold fs-5 text-pink-light py-1" style="word-break: break-all;">-</div>
+                            </div>
+
+                            <h6 class="fw-bold text-white small mb-2">
+                                <i class="fa-solid fa-list-check text-pink me-1"></i> Petunjuk Pembayaran
+                            </h6>
+                            <div class="accordion accordion-flush" id="accordionFlushExample">
+                                <div id="petunjuk">
+                                    <div class="text-muted small py-2">Memuat petunjuk pembayaran...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- End Invoice Content -->
+@endsection
+
+@section('js')
+    <script type="text/javascript">
+        $(document).ready(function() {
+            function checkOrder() {
+                @if (empty($_GET['success']))
+                    $.ajax({
+                        url: '/api/games/check?trxid={{ $order->trxid }}',
+                        type: 'GET',
+                        dataType: 'json',
+                        success: function(data) {
+                            if (data.result) {
+                                if (data.data.status == 'success') {
+                                    window.location.href = '/payment/{{ $order->invoice }}?success=1';
+                                }
+                            }
+                        },
+                    });
+                @endif
+                return;
+            }
+
+            function checkPayment() {
+                $.ajax({
+                    url: '/api/payment/check/{{ $order->reference }}',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(data) {
+                        if (data.success || data.order_status == 'success') {
+                            window.location.reload();
+                        }
+                    },
+                    error: function(err) {
+                        console.log(err);
+                    }
+                });
+            }
+
+            function loadPayment() {
+                $.ajax({
+                    url: '/api/payment/detail/{{ $order->reference }}',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(data) {
+                        $('#payment_method').html(data.data.payment_name);
+
+                        var instructions = data.data.instructions || [];
+                        var petunjukBayar = '';
+                        instructions.forEach(function(item, index) {
+                            petunjukBayar += '<div class="accordion-item"><h2 class="accordion-header" id="flushHeading' + index + '"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flushCollapse' + index + '" aria-expanded="false" aria-controls="flushCollapse' + index + '">' + item.title + '</button></h2><div id="flushCollapse' + index + '" class="accordion-collapse collapse" aria-labelledby="flushHeading' + index + '" data-bs-parent="#accordionFlushExample"><div class="accordion-body small">';
+                            item.steps.forEach(function(step, sIndex) {
+                                petunjukBayar += '<p class="mb-2" style="color:#d8d8e8 !important;">' + (sIndex + 1) + '. ' + step + '</p>';
+                            });
+                            petunjukBayar += '</div></div></div>';
+                        });
+                        $('#petunjuk').html(petunjukBayar);
+
+                        if (data.data.pay_code == null) {
+                            if (data.data.qr_url == null || data.data.qr_url == undefined) {
+                                @if (!isset($_GET['return']))
+                                    window.location.href = data.data.pay_url;
+                                @endif
+                            } else {
+                                $('#pay_code').html('<div class="bg-white d-inline-block p-2 rounded-3 my-1"><img src="' + data.data.qr_url + '" style="max-width:240px;" class="img-fluid"></div>');
+                            }
+                        } else {
+                            $('#pay_code').html('<span style="cursor:pointer;" onclick="coffy(\'' + data.data.pay_code + '\')">' + data.data.pay_code + ' <i class="fa-regular fa-copy fs-6 ms-1"></i></span>');
+                        }
+                        $('#metode_bayar').html(data.data.payment_name);
+                    },
+                    error: function(err) {
+                        console.log(err);
+                    }
+                });
+            }
+
+            function checkNickname() {
+                var target1 = $('#data_0').val();
+                var target2 = ($('#data_1').val() == undefined) ? '' : $('#data_1').val();
+                var codegame = $('#codegame').val();
+                $.ajax({
+                    url: '/api/games/validate',
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        code: codegame,
+                        target: target1,
+                        additional_target: target2
+                    },
+                    success: function(data) {
+                        if (data.result) {
+                            $('#detailData').html(' (<b>' + data.data + '</b>)');
+                        } else {
+                            $('#detailData').html(' (<b class="text-danger">--</b>)');
+                        }
+                    }
+                });
+            }
+
+            setInterval(checkPayment, 5000);
+            checkNickname();
+            checkOrder();
+            setInterval(checkOrder, 10000);
+            @if ($order->status == 'pending')
+                loadPayment();
+            @endif
+        });
+
+        function printinvoice() {
+            var divToPrint = document.getElementById('invoice');
+            var newWin = window.open('', 'Print-Window');
+            newWin.document.open();
+            newWin.document.write('<html><body onload="window.print()">' + divToPrint.innerHTML + '</body></html>');
+            newWin.document.close();
+            setTimeout(function() {
+                newWin.close();
+            }, 10);
+        }
+
+        function coffy(text) {
+            navigator.clipboard.writeText(text).then(function() {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil Disalin',
+                    text: 'Tersalin ke clipboard: ' + text,
+                    background: '#13131d',
+                    color: '#fff',
+                    confirmButtonColor: '#ff2a85'
+                });
+            }, function(err) {
+                console.error('Async: Could not copy text: ', err);
+            });
+        }
+    </script>
+@endsection

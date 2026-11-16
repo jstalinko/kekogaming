@@ -1,0 +1,190 @@
+@extends('_lyt.app')
+
+@section('content')
+    @if (session('success'))
+        <div class="alert alert-success rounded-3 border-0 mb-3" style="background: rgba(25, 135, 84, 0.2); color: #75b798;">
+            <i class="fa-solid fa-circle-check me-2"></i>{{ session('success') }}
+        </div>
+    @endif
+
+    <form action="/adminpanel/websetting" method="post" enctype="multipart/form-data">
+        @csrf
+        <!-- General Web Settings Card -->
+        <div class="cyber-step-card mb-4">
+            <div class="cyber-step-header">
+                <div class="cyber-step-title-group">
+                    <span class="cyber-step-number"><i class="fa-solid fa-sliders"></i></span>
+                    <div>
+                        <h5 class="cyber-step-title">Konfigurasi Website (Web Setting)</h5>
+                        <small class="text-muted" style="font-size: 0.78rem;">Atur identitas brand, kontak, media sosial, dan metadata SEO</small>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Logo</label>
+                        <input type="file" name="web_logo" id="web_logo" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Icon (Favicon)</label>
+                        <input type="file" name="web_icon" id="web_icon" class="form-control">
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Name</label>
+                        <input type="text" value="{{ $websetting->web_name }}" name="web_name" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Title</label>
+                        <input type="text" value="{{ $websetting->web_title }}" name="web_title" class="form-control">
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Phone (WhatsApp)</label>
+                        <input type="text" value="{{ $websetting->web_phone }}" name="web_phone" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-light">Web Email</label>
+                        <input type="text" value="{{ $websetting->web_email }}" name="web_email" class="form-control">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-light">About Website</label>
+                    <textarea name="web_about" rows="3" class="form-control">{{ $websetting->web_about }}</textarea>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light"><i class="fa-brands fa-facebook text-pink me-1"></i>Facebook</label>
+                        <input type="text" value="{{ $websetting->sosmed_facebook }}" name="sosmed_facebook" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light"><i class="fa-brands fa-instagram text-pink me-1"></i>Instagram</label>
+                        <input type="text" value="{{ $websetting->sosmed_instagram }}" name="sosmed_instagram" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light"><i class="fa-brands fa-twitter text-pink me-1"></i>Twitter</label>
+                        <input type="text" value="{{ $websetting->sosmed_twitter }}" name="sosmed_twitter" class="form-control">
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light">Meta Title (SEO)</label>
+                        <input type="text" value="{{ $websetting->meta_title }}" name="meta_title" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light">Meta Description (SEO)</label>
+                        <input type="text" value="{{ $websetting->meta_description }}" name="meta_description" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-light">Meta Keyword (SEO)</label>
+                        <input type="text" value="{{ $websetting->meta_keyword }}" name="meta_keyword" class="form-control">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slider Banner Management Card -->
+        @php
+            $banners = getWebBanners();
+        @endphp
+        <div class="cyber-step-card mb-4">
+            <div class="cyber-step-header flex-wrap gap-2">
+                <div class="cyber-step-title-group">
+                    <span class="cyber-step-number"><i class="fa-solid fa-images"></i></span>
+                    <div>
+                        <h5 class="cyber-step-title">Pengaturan Slider Banner (Halaman Depan)</h5>
+                        <small class="text-muted" style="font-size: 0.78rem;">Kelola gambar slide carousel utama, link tujuan, atau tambah slide baru (tersimpan di <code>storage/app/banners.json</code>)</small>
+                    </div>
+                </div>
+                <span class="badge rounded-pill" style="background: rgba(255,42,133,0.16); color: #ff7ab8;">
+                    {{ count($banners) }} Slide Aktif
+                </span>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <div class="row g-3 mb-4">
+                    @foreach ($banners as $idx => $banner)
+                        <div class="col-lg-4 col-md-6">
+                            <div class="p-3 rounded-4 h-100 d-flex flex-column justify-content-between"
+                                style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255, 42, 133, 0.25);">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="badge rounded-pill bg-primary">Slide #{{ $idx + 1 }}</span>
+                                        @if (count($banners) > 1)
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="delete_banners[]"
+                                                    value="{{ $idx }}" id="del_banner_{{ $idx }}">
+                                                <label class="form-check-label small text-danger fw-semibold" for="del_banner_{{ $idx }}">
+                                                    Hapus
+                                                </label>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <input type="hidden" name="existing_banners[{{ $idx }}]" value="{{ $banner['image'] }}">
+
+                                    <div class="rounded-3 overflow-hidden mb-3" style="height: 130px; background: #090910; border: 1px solid rgba(255,255,255,0.08);">
+                                        <img src="{{ asset($banner['image']) }}" alt="{{ $banner['title'] ?? 'Banner' }}"
+                                            class="w-100 h-100" style="object-fit: cover;">
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label small text-muted mb-1">Ganti Gambar Slide #{{ $idx + 1 }}</label>
+                                        <input type="file" name="replace_banners[{{ $idx }}]" accept="image/*" class="form-control form-control-sm">
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label small text-muted mb-1">Judul / Alt Slide</label>
+                                        <input type="text" name="banner_titles[{{ $idx }}]" value="{{ $banner['title'] ?? 'Banner ' . ($idx + 1) }}"
+                                            class="form-control form-control-sm" placeholder="Contoh: Promo Diamond MLBB">
+                                    </div>
+
+                                    <div>
+                                        <label class="form-label small text-muted mb-1">Link Tujuan (Opsional)</label>
+                                        <input type="text" name="banner_urls[{{ $idx }}]" value="{{ $banner['url'] ?? '' }}"
+                                            class="form-control form-control-sm" placeholder="Contoh: /order/mobile-legends">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <!-- Add New Banner Slide Box -->
+                <div class="p-3 p-md-4 rounded-4" style="background: rgba(255, 42, 133, 0.05); border: 1px dashed rgba(255, 42, 133, 0.35);">
+                    <h6 class="fw-bold text-white mb-2">
+                        <i class="fa-solid fa-circle-plus text-pink me-1"></i> Tambah Slide Banner Baru
+                    </h6>
+                    <p class="text-muted small mb-3">Pilih satu atau beberapa file gambar sekaligus untuk ditambahkan ke slider halaman depan.</p>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold text-light">Upload Gambar Banner Baru</label>
+                            <input type="file" name="new_banners[]" accept="image/*" multiple class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-light">Judul Banner Baru (Opsional)</label>
+                            <input type="text" name="new_banner_title" class="form-control" placeholder="Promo Spesial">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-light">Link Tujuan (Opsional)</label>
+                            <input type="text" name="new_banner_url" class="form-control" placeholder="/order/valorant">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary w-100 py-3 fs-6">
+                        <i class="fa-solid fa-floppy-disk me-2"></i> Simpan Semua Pengaturan & Slider Banner
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+@endsection

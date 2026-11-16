@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Orders;
+use App\Models\Posts;
+use App\Models\Products;
+use App\Models\Services;
+use Illuminate\Http\Request;
+
+class FrontendUser extends Controller
+{
+    public function loginView()
+    {
+        return view('login');
+    }
+    public function registerView()
+    {
+        return view('register');
+    }
+    public function homeView(Request $request)
+    {
+        $data['cost'] = Orders::where('user_id' , auth()->user()->id)->where('status' ,'completed')->sum('total');
+        if($request->search)
+        {
+            $data['services'] = Services::where('name','like','%'.$request->search.'%')->orderBy('id', 'desc')->paginate(12);
+            return view('user.home',$data);
+        }else{
+        $data['services'] = Services::orderBy('id', 'desc')->paginate(12);
+        return view('user.home',$data);
+        }
+    }
+    public function riwayatView()
+    {
+        $data['orders'] = Orders::where('user_id' , auth()->user()->id)->orderBy('id', 'desc')->get();
+        return view('user.riwayat',$data);
+    }
+    public function depositView()
+    {
+        return view('user.deposit');
+    }
+    public function mutasiView()
+    {
+        $data['mutasi'] = \App\Models\Mutasi::where('user_id' , auth()->user()->id)->orderBy('id', 'desc')->get();
+        return view('user.mutasi',$data);
+    }
+    
+
+
+    public function index()
+    {
+        $data['productPopulers'] = Orders::with('product')-> orderBy('id', 'desc') ->limit(6)->get();
+        $data['products'] = Services::all();
+        return view('index',$data);
+    }
+
+    public function cekPesananView()
+    {
+        $data['orders10'] = Orders::orderBy('created_at', 'desc')->take(50)->get();
+        return view('cek-pesanan',$data);
+    }
+
+    public function daftarHargaView(Request $request)
+    {
+        $data['products'] = ($request->cat) ? Products::where('service_id',$request->cat)->get() : Products::orderBy('id', 'desc')->get();
+        $data['services'] = Services::orderBy('id', 'desc')->get();
+        return view('daftar-harga',$data);
+    }
+
+    public function orderView(Request $request)
+    {
+        $data['params'] = $request;
+        $data['service'] = Services::where('slug',$request->slug)->first();
+        return view('order',$data);
+    }
+
+    public function paymentView(Request $request)
+    {
+        $data['params'] = $request;
+        $data['service'] = Services::where('slug',$request->slug)->first();
+        $data['order'] = Orders::where('invoice',$request->invoice)->first();
+        if($data['order']->product?->item == null || $data['order']->product?->item == '')
+        {
+            return redirect('/')->with('error','Produk tidak ditemukan');
+        }
+        return view('payment',$data);
+    }
+
+    public function categoryView(Request $request)
+    {
+        $dataType = [
+            'tagihan' => Products::where('service_id',Services::where('category','postpaid')->first()?->idd)->get(),
+            'pulsa' => Products::where('service_id',Services::where('category','pulsa')->first()?->id)->get(),
+            'listrik' => Products::where('service_id',Services::where('category','token')->first()?->id)->get(),
+            'paket-internet' => Products::where('service_id',Services::where('category','internet')?->first()->id)->get(),
+            //'listrik-postpaid' => Products::where('service_id',Services::where('category','postpaid')->whereLike('name','%pln%')->first()->id)->get(),
+        ];
+        $data['params'] = $request;
+        $data['data'] = $dataType[$request->slug]; 
+        $data['all'] = $dataType;
+        return view('category',$data);
+    }
+
+    public function detailPost(Request $request)
+    {
+        $data['post'] = Posts::where('slug',$request->slug)->first();
+        return view('pages',$data);
+    }
+
+}

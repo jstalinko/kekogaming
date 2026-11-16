@@ -1,0 +1,115 @@
+<?php
+
+use App\Models\Services;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\FrontendUser;
+use App\Http\Controllers\FrontendAdmin;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\OrdersController;
+use App\Http\Controllers\Crud\ProductsController;
+use App\Http\Controllers\Crud\ServicesController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PromoController;
+
+/*
+|--------------------------------------------------------------------------
+| Web Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register web routes for your application. These
+| routes are loaded by the RouteServiceProvider within a group which
+| contains the "web" middleware group. Now create something great!
+|
+*/
+
+Route::get('/', [FrontendUser::class, 'index']);
+
+Route::get('/dashboard', [FrontendUser::class, 'homeView']);
+Route::get('/riwayat',[FrontendUser::class , 'riwayatView']);
+Route::get('/saldo/deposit', [FrontendUser::class, 'depositView']);
+Route::post('/saldo/deposit',[DashboardController::class , 'deposit']);
+Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView']);
+
+Route::get('/cek-pesanan', [FrontendUser::class, 'cekPesananView']);
+Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
+Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
+Route::get('/category/{slug}' , [FrontendUser::class, 'categoryView'])->name('category');
+Route::get('/payment/{invoice}', [FrontendUser::class, 'paymentView'])->name('payment');
+Route::get('/p/{slug}',[FrontendUser::class , 'detailPost']);
+
+Route::group(['prefix' => 'auth'], function () {
+    Route::get('/login', [FrontendAdmin::class, 'loginView'])->name('auth.login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login');
+    Route::get('/register' , [FrontendUser::class , 'registerView'])->name('auth.register');
+    Route::post('/register' , [AuthController::class , 'register'])->name('register');
+    Route::get('/logout' , [AuthController::class , 'logout'])->name('logout');
+    Route::post('/changepass',[AuthController::class , 'changePass'])->middleware('auth');
+    
+});
+
+
+
+Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
+    Route::get('/', function () {
+        return redirect()->route('adminpanel.home');
+    });
+    /** frontend */
+    Route::get('/home', [FrontendAdmin::class, 'homeView'])->name('adminpanel.home');
+    Route::get('/websetting', [FrontendAdmin::class, 'websettingView'])->name('adminpanel.websetting');
+
+    Route::get('/services/add', [FrontendAdmin::class, 'addServiceView'])->name('adminpanel.services.add');
+    Route::get('/services/{id}/edit/', [FrontendAdmin::class, 'editServiceView'])->name('adminpanel.services.edit');
+
+    Route::get('/services', [FrontendAdmin::class, 'servicesView'])->name('adminpanel.services');
+
+    Route::get('/orders', [FrontendAdmin::class, 'ordersView'])->name('adminpanel.orders');
+    //Route::get('/orders/edit/{id}' , [FrontendAdmin::class, 'editOrderView'])->name('adminpanel.orders.edit');
+
+    Route::get('/products', [FrontendAdmin::class, 'productsView'])->name('adminpanel.products');
+    Route::get('/products/add', [FrontendAdmin::class, 'addProductView'])->name('adminpanel.products.add');
+    Route::get('/products/bulk', [FrontendAdmin::class, 'addBulkProductView'])->name('adminpanel.products.addbulk');
+    Route::get('/products/api', [FrontendAdmin::class, 'addApiProductView'])->name('adminpanel.products.addapi');
+
+    Route::post('/products/bulk', [ProductsController::class, 'storeBulk']);
+
+    Route::get('/products/{id}/edit', [FrontendAdmin::class, 'editProductView'])->name('adminpanel.products.edit');
+
+    Route::get('/providers', [FrontendAdmin::class, 'providersView'])->name('adminpanel.provider');
+    Route::get('/providers/add', [FrontendAdmin::class, 'addProviderView'])->name('adminpanel.provider.add');
+    Route::get('/providers/{id}/edit', [FrontendAdmin::class, 'editProviderView'])->name('adminpanel.provider.edit');
+
+
+    Route::get('/users', [FrontendAdmin::class, 'usersView'])->name('adminpanel.users');
+    Route::get('/posts' , [FrontendAdmin::class , 'postsView'])->name('adminpanel.posts');
+    Route::get('/posts/add' , [FrontendAdmin::class , 'addPostView'])->name('adminpanel.posts.add');
+    Route::get('/posts/{id}/edit' , [FrontendAdmin::class , 'editPostView'])->name('adminpanel.posts.edit');
+    Route::get('/voucher', [FrontendAdmin::class, 'voucherView'])->name('adminpanel.voucher');
+    Route::get('/voucher/add', [FrontendAdmin::class, 'addVoucherView'])->name('adminpanel.voucher.add');
+    Route::get('/voucher/{id}/edit', [FrontendAdmin::class, 'editVoucherView'])->name('adminpanel.voucher.edit');
+
+
+
+    /** backend */
+    Route::post('/voucher/add', [PromoController::class, 'store']);
+    Route::post('/voucher/{id}/edit', [PromoController::class, 'update']);
+    Route::get('/voucher/{id}/delete', [PromoController::class, 'destroy']);
+
+    Route::get('/products/{id}/delete', [ProductsController::class, 'destroy']);
+    Route::post('/products/{id}/edit' ,[ProductsController::class , 'update'] );
+    Route::post('/products/add', [ProductsController::class, 'store']);
+    Route::post('/products/deletecat' , [ProductsController::class , 'destroyCat']);
+    
+    
+    Route::get('/orders/status', [OrdersController::class, 'changeStatus']);
+    Route::get('/services/{id}/delete', [ServicesController::class, 'destroy']);
+    Route::post('/services/{id}/edit', [ServicesController::class, 'update']);
+    Route::post('/services/add', [ServicesController::class, 'store']);
+    
+    Route::post('/posts/add' , [DashboardController::class , 'addPost']);
+    Route::post('/posts/{id}/edit' , [DashboardController::class , 'editPost']);
+    Route::get('/posts/{id}/delete' , [DashboardController::class , 'deletePost']);
+    
+    Route::get('/users/level' , [DashboardController::class , 'userLevelChange']);
+    Route::post('/websetting',[DashboardController::class , 'webSetting']);
+
+});
