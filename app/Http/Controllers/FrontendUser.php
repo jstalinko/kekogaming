@@ -6,6 +6,7 @@ use App\Models\Orders;
 use App\Models\Posts;
 use App\Models\Products;
 use App\Models\Services;
+use App\Services\ReferralService;
 use Illuminate\Http\Request;
 
 class FrontendUser extends Controller
@@ -20,15 +21,16 @@ class FrontendUser extends Controller
     }
     public function homeView(Request $request)
     {
-        $data['cost'] = Orders::where('user_id' , auth()->user()->id)->where('status' ,'completed')->sum('total');
-        if($request->search)
-        {
-            $data['services'] = Services::where('name','like','%'.$request->search.'%')->orderBy('id', 'desc')->paginate(12);
-            return view('user.home',$data);
-        }else{
-        $data['services'] = Services::orderBy('id', 'desc')->paginate(12);
-        return view('user.home',$data);
+        $user = auth()->user();
+        $data['cost'] = Orders::where('user_id' , $user->id)->where('status' ,'completed')->sum('total');
+        $query = Services::active()->orderBy('id', 'desc');
+        if ($request->search) {
+            $query->where('name', 'like', '%' . $request->search . '%');
         }
+        $data['services'] = $query->paginate(12);
+        $data['referralSummary'] = ReferralService::getUserSummary($user);
+        $data['referralLink'] = url('/ref/' . $user->referral_code);
+        return view('user.home', $data);
     }
     public function riwayatView()
     {
@@ -49,8 +51,8 @@ class FrontendUser extends Controller
 
     public function index()
     {
-        $data['productPopulers'] = Orders::with('product')-> orderBy('id', 'desc') ->limit(6)->get();
-        $data['products'] = Services::all();
+        $data['productPopulers'] = Orders::with('product.service')->orderBy('id', 'desc')->limit(6)->get();
+        $data['products'] = Services::active()->get();
         return view('index',$data);
     }
 
@@ -76,6 +78,17 @@ class FrontendUser extends Controller
             ->where('service_id', $data['service']->id)
             ->orderBy('price', 'asc')
             ->get();
+
+        $cookieCode = $request->cookie(ReferralService::COOKIE_NAME);
+        $referrer = ReferralService::findReferrerByCode($cookieCode);
+        if ($referrer && (!auth()->check() || (int) $referrer->id !== (int) auth()->id())) {
+            $data['referralCode'] = $referrer->referral_code;
+            $data['referrerName'] = $referrer->name;
+        } else {
+            $data['referralCode'] = '';
+            $data['referrerName'] = null;
+        }
+
         return view('order', $data);
     }
 

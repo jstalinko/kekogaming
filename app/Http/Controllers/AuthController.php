@@ -43,7 +43,7 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
-            'apikey' => sha1($request->email.$request->name.$request->password.$_SERVER['REMOTE_ADDR']),
+            'apikey' => sha1($request->email.$request->name.$request->password.($request->ip() ?? '127.0.0.1')),
             'level' => 'user',
             'balance' => 0
         ]);

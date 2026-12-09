@@ -78,8 +78,7 @@
                         <span class="text-pink">#</span> Game Populer
                     </h6>
                     <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                        @foreach (\App\Models\Services::all() as $footer)
-                            @continue($loop->iteration > 5)
+                        @foreach (\App\Models\Services::active()->limit(5)->get() as $footer)
                             <li>
                                 <a href="{{ url('/order/' . $footer->slug) }}" class="cyber-footer-link">
                                     <i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> {{ $footer->name }}

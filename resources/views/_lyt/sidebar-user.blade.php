@@ -15,6 +15,12 @@
                     </a>
                 </li>
                 <li class="sidebar-item">
+                    <a class="sidebar-link waves-effect waves-dark" href="/referral" aria-expanded="false">
+                        <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+                        <span class="hide-menu">Referral & Komisi</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
                     <a class="sidebar-link waves-effect has-arrow waves-dark" href="javascript:void(0)" aria-expanded="false">
                         <i class="fa-solid fa-wallet" aria-hidden="true"></i>
                         <span class="hide-menu">Saldo</span>

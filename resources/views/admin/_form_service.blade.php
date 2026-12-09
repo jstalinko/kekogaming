@@ -84,6 +84,47 @@
                     </div>
                 </div>
 
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold text-light d-block mb-1">Komisi Referral</label>
+                    <div class="row g-3">
+                        @php
+                            $refType = $isEdit ? ($edit->referral_commission_type ?? 'percentage') : 'percentage';
+                            $refVal = $isEdit && $edit->referral_commission_value !== null
+                                ? $edit->referral_commission_value
+                                : ($refType === 'fixed' ? 200 : 0.3);
+                        @endphp
+                        <div class="col-md-6">
+                            <label for="referral_commission_type" class="form-label small text-muted mb-1">Tipe Komisi</label>
+                            <select name="referral_commission_type" id="referral_commission_type" class="form-select">
+                                <option value="percentage" {{ $refType === 'percentage' ? 'selected' : '' }}>Percentage (%)</option>
+                                <option value="fixed" {{ $refType === 'fixed' ? 'selected' : '' }}>Fixed (IDR)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="referral_commission_value" class="form-label small text-muted mb-1">Nilai Komisi</label>
+                            <div class="input-group">
+                                <input type="number" step="0.01" min="0" name="referral_commission_value" id="referral_commission_value"
+                                    class="form-control" value="{{ $refVal }}">
+                                <span class="input-group-text" id="referral_commission_unit">{{ $refType === 'fixed' ? 'IDR' : '%' }}</span>
+                            </div>
+                            <small class="text-muted">Default: 0.3% (Percentage) atau Rp 200 (Fixed).</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold text-light d-block mb-1">Status Layanan</label>
+                    <input type="hidden" name="active" value="0">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="serviceActiveSwitch"
+                            name="active" value="1"
+                            @if (!$isEdit || $edit->active) checked @endif>
+                        <label class="form-check-label small text-light" for="serviceActiveSwitch">
+                            Aktifkan layanan di halaman depan
+                        </label>
+                    </div>
+                </div>
+
                 <button type="submit" class="btn btn-primary px-4 py-2">
                     <i class="fa-solid fa-floppy-disk me-1"></i> Save Service
                 </button>
@@ -112,6 +153,23 @@
                     $('#imgPreview').show();
                 }
                 reader.readAsDataURL(file);
+            });
+
+            $('#referral_commission_type').change(function() {
+                var type = $(this).val();
+                var valInput = $('#referral_commission_value');
+                var currentVal = parseFloat(valInput.val());
+                if (type === 'fixed') {
+                    $('#referral_commission_unit').text('IDR');
+                    if (isNaN(currentVal) || currentVal === 0.3) {
+                        valInput.val('200');
+                    }
+                } else {
+                    $('#referral_commission_unit').text('%');
+                    if (isNaN(currentVal) || currentVal === 200) {
+                        valInput.val('0.3');
+                    }
+                }
             });
         });
     </script>

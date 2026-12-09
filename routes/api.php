@@ -3,6 +3,7 @@
 use App\Http\Controllers\API\TriPayController;
 use App\Http\Controllers\API\VipaymentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ReferralController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,7 @@ Route::get('/profile' ,[VipaymentController::class , 'profile']);
 Route::get('/search' , [DashboardController::class , 'search']);
 Route::post('/cek-pesanan' , [DashboardController::class , 'cekPesanan']);
 Route::get('/cek-promo',[DashboardController::class , 'cekPromo']);
+Route::get('/referral/check', [ReferralController::class, 'checkCode']);
 Route::get('/orders' , [DashboardController::class , 'orders']);
 Route::get('/deposit-confirm' , [DashboardController::class , 'confirmDeposit']);
 

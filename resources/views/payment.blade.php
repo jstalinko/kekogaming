@@ -80,6 +80,12 @@
                                             <td class="text-muted small py-2">Status Pesanan</td>
                                             <td class="text-end py-2">{!! badgeStatusOrder($order->order_status) !!}</td>
                                         </tr>
+                                        @if (!empty($order->referral_code))
+                                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                                <td class="text-muted small py-2">Kode Referral</td>
+                                                <td class="text-end py-2 fw-bold text-pink-light">{{ $order->referral_code }}</td>
+                                            </tr>
+                                        @endif
                                         <tr>
                                             <td class="text-muted small py-2">Keterangan / SN</td>
                                             <td class="text-end py-2 small">{{ $order->note ?: '-' }}</td>

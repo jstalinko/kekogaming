@@ -26,6 +26,7 @@
                         <th>Phone</th>
                         <th>Balance</th>
                         <th>Level</th>
+                        <th>Referral Code</th>
                         <th>ApiKey</th>
                         <th>Created at</th>
                         <th>Updated at</th>
@@ -51,6 +52,7 @@
                                     <span class="badge rounded-pill bg-secondary px-3">{{ strtoupper($u->level) }}</span>
                                 @endif
                             </td>
+                            <td><code class="text-pink-light">{{ $u->referral_code ?? '-' }}</code></td>
                             <td><code style="font-size: 0.72rem;">{{ $u->apikey }}</code></td>
                             <td class="small text-muted">{{ $u->created_at->diffForHumans() }}</td>
                             <td class="small text-muted">{{ $u->updated_at->diffForHumans() }}</td>

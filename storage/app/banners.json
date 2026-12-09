@@ -1,10 +1,5 @@
 [
     {
-        "image": "assets/frontend/img/banner1.jpg",
-        "title": "Banner 1",
-        "url": ""
-    },
-    {
         "image": "assets/frontend/img/banner2.jpg",
         "title": "Banner 2",
         "url": ""

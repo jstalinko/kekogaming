@@ -11,6 +11,7 @@ use App\Events\OrderProcessed;
 use App\Http\Controllers\Controller;
 use Ibnuhalimm\LaravelTripay\Facades\Tripay;
 use App\Http\Controllers\API\VipaymentController;
+use App\Services\ReferralService;
 use Illuminate\Support\Facades\Auth;
 
 class TriPayController extends Controller
@@ -38,6 +39,12 @@ class TriPayController extends Controller
     {
         // All required parameters
         $product = Products::find($request->pid);
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 200);
+        }
         if($product->price != $request->price)
         {
             session()->flash('error', 'Gagal membuat pesanan, silakan coba lagi');
@@ -53,6 +60,27 @@ class TriPayController extends Controller
                 'success' => false,
                 'message' => 'Total not match'
             ], 200);
+        }
+
+        $rawReferralCode = $request->exists('referral_code')
+            ? trim((string) $request->input('referral_code'))
+            : trim((string) $request->cookie(ReferralService::COOKIE_NAME, ''));
+
+        $referrer = null;
+        if ($rawReferralCode !== '') {
+            $referrer = ReferralService::findReferrerByCode($rawReferralCode);
+            if (!$referrer) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kode referral tidak ditemukan'
+                ], 200);
+            }
+            if (auth()->check() && (int) $referrer->id === (int) auth()->user()->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tidak dapat menggunakan kode referral sendiri'
+                ], 200);
+            }
         }
 
         $invoice = makeInvoice($request->price , $request->product);
@@ -94,6 +122,8 @@ class TriPayController extends Controller
             $saveorder = new Orders();
             $saveorder->invoice = $invoice;
             $saveorder->user_id = auth()->check() ? auth()->user()->id : 0;
+            $saveorder->referrer_id = $referrer?->id;
+            $saveorder->referral_code = $referrer?->referral_code;
             $saveorder->product_id = $request->pid;
             $saveorder->quantity = 1;
             $saveorder->data = json_encode($request->data);
@@ -145,6 +175,8 @@ class TriPayController extends Controller
             $saveorder = new Orders();
             $saveorder->invoice = $invoice;
             $saveorder->user_id = auth()->check() ? auth()->user()->id : 0;
+            $saveorder->referrer_id = $referrer?->id;
+            $saveorder->referral_code = $referrer?->referral_code;
             $saveorder->product_id = $request->pid;
             $saveorder->quantity = 1;
             $saveorder->data = json_encode($request->data);

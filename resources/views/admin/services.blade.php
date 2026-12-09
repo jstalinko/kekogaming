@@ -28,6 +28,8 @@
                         <th>Service Info</th>
                         <th>Category</th>
                         <th>Required Form Fields</th>
+                        <th>Referral Commission</th>
+                        <th>Status</th>
                         <th>Date</th>
                         <th>Actions</th>
                     </tr>
@@ -78,6 +80,29 @@
                                     @endif
                                 </div>
                             </td>
+                            <td>
+                                <span class="badge rounded-pill" style="background: rgba(25, 135, 84, 0.18); color: #75b798;">
+                                    {{ $ser->referralCommissionLabel() }}
+                                    ({{ $ser->referral_commission_type === 'fixed' ? 'Fixed' : 'Persen' }})
+                                </span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input service-active-switch"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="serviceSwitch{{ $ser->id }}"
+                                            data-url="{{ route('adminpanel.services.toggle', $ser->id) }}"
+                                            {{ $ser->active ? 'checked' : '' }}
+                                            onchange="toggleServiceActive(this)">
+                                    </div>
+                                    <span class="badge rounded-pill service-status-badge {{ $ser->active ? 'bg-success' : 'bg-secondary' }}"
+                                        style="font-size: 0.72rem;">
+                                        {{ $ser->active ? 'ON' : 'OFF' }}
+                                    </span>
+                                </div>
+                            </td>
                             <td class="small text-muted">{{ $ser->created_at }}</td>
                             <td>
                                 <div class="d-flex gap-1">
@@ -118,6 +143,54 @@
                 btn.setAttribute('aria-expanded', 'true');
                 btn.textContent = 'View less';
             }
+        }
+
+        function toggleServiceActive(input) {
+            var url = input.getAttribute('data-url');
+            var desired = input.checked;
+            var wrapper = input.closest('td');
+            var badge = wrapper ? wrapper.querySelector('.service-status-badge') : null;
+
+            input.disabled = true;
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ active: desired ? 1 : 0 })
+            })
+            .then(function(res) {
+                if (!res.ok) throw new Error('Request failed');
+                return res.json();
+            })
+            .then(function(data) {
+                var isActive = !!data.active;
+                input.checked = isActive;
+                if (badge) {
+                    badge.textContent = isActive ? 'ON' : 'OFF';
+                    badge.classList.toggle('bg-success', isActive);
+                    badge.classList.toggle('bg-secondary', !isActive);
+                }
+            })
+            .catch(function() {
+                input.checked = !desired;
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: 'Tidak dapat mengubah status layanan.',
+                        background: '#13131d',
+                        color: '#fff',
+                        confirmButtonColor: '#ff2a85'
+                    });
+                }
+            })
+            .finally(function() {
+                input.disabled = false;
+            });
         }
     </script>
 @endsection

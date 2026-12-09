@@ -90,6 +90,20 @@
                         <span class="hide-menu">Users</span>
                     </a>
                 </li>
+                @php
+                    $pendingRefWithdrawals = \App\Models\ReferralWithdrawal::where('status', 'pending')->count();
+                @endphp
+                <li class="sidebar-item">
+                    <a class="sidebar-link waves-effect waves-dark" href="{{ route('adminpanel.referrals') }}" aria-expanded="false">
+                        <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+                        <span class="hide-menu">
+                            Referrals
+                            @if ($pendingRefWithdrawals > 0)
+                                <span class="badge rounded-pill bg-warning text-dark ms-1">{{ $pendingRefWithdrawals }}</span>
+                            @endif
+                        </span>
+                    </a>
+                </li>
                 <li class="sidebar-item">
                     <a class="sidebar-link waves-effect waves-dark" href="{{ route('adminpanel.websetting') }}" aria-expanded="false">
                         <i class="fa-solid fa-sliders" aria-hidden="true"></i>

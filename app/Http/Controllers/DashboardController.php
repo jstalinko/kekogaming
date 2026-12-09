@@ -19,8 +19,13 @@ class DashboardController extends Controller
     public function search(Request $request)
     {
         $search = $request->q;
-        $data = \App\Models\Services::where('name', 'like', '%' . $search . '%')->orWhere('category','like','%'.$search.'%')->get();
-      
+        $data = \App\Models\Services::active()
+            ->where(function ($query) use ($search) {
+                $query->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('category', 'like', '%' . $search . '%');
+            })
+            ->get();
+
         return response()->json($data, 200, [], JSON_PRETTY_PRINT);
     }
 

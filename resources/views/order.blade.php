@@ -255,6 +255,29 @@
                             <input type="number" id="phone" name="phone" class="form-control" placeholder="089123456789" required>
                         </div>
                         <small class="text-danger fw-semibold d-block mb-2" id="error_phone" style="display:none"></small>
+
+                        <div class="mb-3 mt-3">
+                            <label for="referral_code" class="form-label fw-semibold small text-light mb-1">
+                                Kode Referral <span class="text-muted">(Opsional)</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fa-solid fa-user-tag text-pink"></i></span>
+                                <input type="text" id="referral_code" name="referral_code"
+                                    class="form-control text-uppercase"
+                                    value="{{ $referralCode ?? '' }}"
+                                    placeholder="Masukkan kode referral jika ada"
+                                    autocomplete="off">
+                                <button type="button" class="btn btn-outline-danger" id="checkReferralBtn" onclick="checkReferralCode(false)">
+                                    Cek
+                                </button>
+                            </div>
+                            <small class="d-block mt-1 {{ !empty($referralCode) ? 'text-success' : 'd-none' }}" id="referral_feedback">
+                                @if (!empty($referralCode))
+                                    <i class="fa-solid fa-circle-check me-1"></i>Kode referral <b>{{ $referralCode }}</b> aktif{{ !empty($referrerName) ? ' (' . $referrerName . ')' : '' }}.
+                                @endif
+                            </small>
+                        </div>
+
                         <p class="text-muted mb-3" style="font-size: 0.78rem;">
                             <i class="fa-solid fa-shield-halved text-pink me-1"></i> Dengan menekan tombol beli, saya menyetujui Ketentuan Layanan yang berlaku.
                         </p>
@@ -314,6 +337,18 @@
             if (localStorage.getItem('phone')) {
                 $('#phone').val(localStorage.getItem('phone'));
             }
+
+            if (!$('#referral_code').val()) {
+                var cookieRef = getCookie('referral_code');
+                if (cookieRef) {
+                    $('#referral_code').val(cookieRef);
+                    checkReferralCode(true);
+                }
+            }
+
+            $('#referral_code').on('input', function() {
+                $(this).val($(this).val().toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
+            });
 
             $('#itemSearchInput').on('input', function() {
                 filterItemsBySearch($(this).val());
@@ -409,6 +444,40 @@
             } else {
                 $('#loadMoreWrap').addClass('d-none');
             }
+        }
+
+        function getCookie(name) {
+            var match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
+            return match ? decodeURIComponent(match[1]) : '';
+        }
+
+        function checkReferralCode(silent) {
+            var code = ($('#referral_code').val() || '').trim().toUpperCase();
+            var feedback = $('#referral_feedback');
+
+            if (!code) {
+                feedback.addClass('d-none').removeClass('text-success text-danger').html('');
+                return;
+            }
+
+            $.ajax({
+                url: '/api/referral/check?code=' + encodeURIComponent(code),
+                type: 'GET',
+                success: function(res) {
+                    if (res.success) {
+                        $('#referral_code').val(res.code);
+                        feedback
+                            .removeClass('d-none text-danger')
+                            .addClass('text-success')
+                            .html('<i class="fa-solid fa-circle-check me-1"></i>Kode referral <b>' + res.code + '</b> valid (' + res.referrer_name + ').');
+                    } else if (!silent) {
+                        feedback
+                            .removeClass('d-none text-success')
+                            .addClass('text-danger')
+                            .html('<i class="fa-solid fa-circle-exclamation me-1"></i>' + (res.message || 'Kode referral tidak valid.'));
+                    }
+                }
+            });
         }
 
         function autokecil(dt) {
@@ -584,7 +653,8 @@
                 'fee': totalFee,
                 'total': paymentTotal,
                 'phone': phone,
-                'data': getdata
+                'data': getdata,
+                'referral_code': ($('#referral_code').val() || '').trim().toUpperCase()
             };
 
             if (errors == 0) {

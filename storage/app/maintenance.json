@@ -1,5 +1,5 @@
 {
-    "enabled": true,
+    "enabled": false,
     "whitelist_ips": "192.168.0.0",
     "message": "Kami sedang melakukan pemeliharaan dan peningkatan sistem untuk kenyamanan transaksi Anda. Silakan kembali beberapa saat lagi."
 }

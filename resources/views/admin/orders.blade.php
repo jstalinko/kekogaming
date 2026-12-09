@@ -64,6 +64,12 @@
                                                 <small class="text-muted d-block">Order Status</small>
                                                 <span class="badge bg-secondary">{{ $or->order_status }}</span>
                                             </div>
+                                            @if (!empty($or->referral_code))
+                                                <div class="col-6">
+                                                    <small class="text-muted d-block">Referral Code</small>
+                                                    <span class="fw-bold text-pink-light">{{ $or->referral_code }}</span>
+                                                </div>
+                                            @endif
                                         </div>
                                         <div class="mb-3">
                                             <small class="text-muted d-block mb-1">Data Tujuan</small>
@@ -97,7 +103,7 @@
                                         {{ $or->status }}
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=pending&type=paymet&id={{ $or->id }}">Pending</a></li>
+                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=pending&type=payment&id={{ $or->id }}">Pending</a></li>
                                         <li><a class="dropdown-item" href="/adminpanel/orders/status?s=cancelled&type=payment&id={{ $or->id }}">Cancel</a></li>
                                         <li><a class="dropdown-item" href="/adminpanel/orders/status?s=completed&type=payment&id={{ $or->id }}">Complete</a></li>
                                         <li><a class="dropdown-item" href="/adminpanel/orders/status?s=processing&type=payment&id={{ $or->id }}">Process</a></li>

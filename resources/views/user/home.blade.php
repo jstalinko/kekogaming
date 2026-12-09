@@ -55,10 +55,64 @@
                                 <h3 class="fw-bold text-pink-light font-cyber mb-1">{{ rupiah($cost) }}</h3>
                                 <p class="text-muted small mb-3">Akumulasi pembelian selesai</p>
                             </div>
-                            <div>
-                                <a href="/saldo/mutasi" class="btn btn-outline-danger btn-sm rounded-pill px-4">
-                                    <i class="fa fa-exchange-alt text-pink me-1"></i> Cek Mutasi
-                                </a>
+                                <div>
+                                    <a href="/saldo/mutasi" class="btn btn-outline-danger btn-sm rounded-pill px-4">
+                                        <i class="fa fa-exchange-alt text-pink me-1"></i> Cek Mutasi
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                <!-- Referral & Commission Overview -->
+                <div class="cyber-step-card p-3 p-md-4 mb-4">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3 pb-3 border-bottom"
+                        style="border-color: rgba(255,255,255,0.08) !important;">
+                        <div>
+                            <span class="badge rounded-pill mb-1" style="background: rgba(255, 42, 133, 0.2); color: #ff7ab8;">
+                                <i class="fa-solid fa-share-nodes me-1"></i> PROGRAM REFERRAL
+                            </span>
+                            <h5 class="fw-bold text-white mb-0">Ringkasan Komisi & Kode Referral</h5>
+                        </div>
+                        <a href="{{ route('user.referral') }}" class="btn btn-primary btn-sm rounded-pill px-4">
+                            <i class="fa-solid fa-money-bill-transfer me-1"></i> Kelola & Tarik Komisi
+                        </a>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(25, 135, 84, 0.12); border: 1px solid rgba(25, 135, 84, 0.35);">
+                                <small class="text-muted d-block mb-1">Komisi Available (Siap Ditarik)</small>
+                                <h4 class="fw-bold text-success font-cyber mb-0">{{ rupiah($referralSummary['available'] ?? 0) }}</h4>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded-3 h-100" style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3);">
+                                <small class="text-muted d-block mb-1">Komisi Pending (Menunggu Selesai)</small>
+                                <h4 class="fw-bold text-warning font-cyber mb-0">{{ rupiah($referralSummary['pending'] ?? 0) }}</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small text-muted mb-1">Kode Referral Unik Anda</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control fw-bold text-pink-light font-cyber" id="dashboardRefCode"
+                                    value="{{ auth()->user()->referral_code }}" readonly>
+                                <button type="button" class="btn btn-outline-danger" onclick="copyReferralText('dashboardRefCode')">
+                                    <i class="fa-regular fa-copy"></i> Salin
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small text-muted mb-1">Link Referral Anda</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control text-light" id="dashboardRefLink"
+                                    value="{{ $referralLink }}" readonly>
+                                <button type="button" class="btn btn-primary" onclick="copyReferralText('dashboardRefLink')">
+                                    <i class="fa-regular fa-copy"></i> Salin Link
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -138,4 +192,23 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('js')
+    <script>
+        function copyReferralText(inputId) {
+            var input = document.getElementById(inputId);
+            if (!input) return;
+            navigator.clipboard.writeText(input.value).then(function() {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil Disalin',
+                    text: input.value,
+                    background: '#13131d',
+                    color: '#fff',
+                    confirmButtonColor: '#ff2a85'
+                });
+            });
+        }
+    </script>
 @endsection

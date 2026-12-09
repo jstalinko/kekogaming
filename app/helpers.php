@@ -24,13 +24,15 @@ function sensor($text)
 
 function makeInvoice($price , $product)
 {
-    $data = sha1($price.$product.date('dmY').rand(1,1000).date('H:i:s').$_SERVER['REMOTE_ADDR']);
+    $ip = request()->ip() ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $data = sha1($price.$product.date('dmY').rand(1,1000).date('H:i:s').$ip);
     $data = substr($data, 0, 10);
     return "INV".strtoupper($data);
 }
 function makeVoucher($type, $value , $quota)
 {
-    $data = sha1($type.$value.$quota.date('dmY').rand(1,1000).date('H:i:s').$_SERVER['REMOTE_ADDR']);
+    $ip = request()->ip() ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $data = sha1($type.$value.$quota.date('dmY').rand(1,1000).date('H:i:s').$ip);
     $data = substr($data, 0, 10);
     return "TDY".strtoupper($data);
 }

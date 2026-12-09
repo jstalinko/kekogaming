@@ -40,7 +40,9 @@ class ServicesController extends Controller
         $service->slug = Str::slug($request->name);
         $service->required_form = $request->required_form;
         $service->form_fields = json_encode($request->form_fields);
-    
+        $service->active = $request->has('active') ? $request->boolean('active') : true;
+        $this->assignReferralCommission($service, $request);
+
         $service->save();
 
         return redirect('/adminpanel/services/add')->with('success','Service created successfully.');
@@ -82,9 +84,53 @@ class ServicesController extends Controller
         $service->description = ($request->description == null ) ? 'No Description' : $request->description;
         $service->required_form = $request->required_form;
         $service->form_fields = json_encode($request->form_fields);
+        if ($request->has('active')) {
+            $service->active = $request->boolean('active');
+        }
+        $this->assignReferralCommission($service, $request);
         $service->save();
 
         return redirect('/adminpanel/services')->with('success','Service updated successfully.');
+    }
+
+    private function assignReferralCommission(Services $service, Request $request): void
+    {
+        $type = $request->input('referral_commission_type');
+        if (in_array($type, [Services::REFERRAL_TYPE_PERCENTAGE, Services::REFERRAL_TYPE_FIXED], true)) {
+            $service->referral_commission_type = $type;
+        } elseif (empty($service->referral_commission_type)) {
+            $service->referral_commission_type = Services::REFERRAL_TYPE_PERCENTAGE;
+        }
+
+        $rawValue = $request->input('referral_commission_value');
+        if ($rawValue !== null && $rawValue !== '') {
+            $service->referral_commission_value = max(0, (float) $rawValue);
+        } elseif ($service->referral_commission_value === null || $request->has('referral_commission_type')) {
+            $service->referral_commission_value = ($service->referral_commission_type === Services::REFERRAL_TYPE_FIXED)
+                ? Services::DEFAULT_REFERRAL_FIXED
+                : Services::DEFAULT_REFERRAL_PERCENTAGE;
+        }
+    }
+
+    /**
+     * Toggle the active status of a service.
+     */
+    public function toggleActive(Request $request, $id)
+    {
+        $service = Services::findOrFail($id);
+        $service->active = $request->has('active') ? $request->boolean('active') : !$service->active;
+        $service->save();
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'id' => $service->id,
+                'active' => (bool) $service->active,
+                'message' => $service->active ? 'Service diaktifkan.' : 'Service dinonaktifkan.',
+            ]);
+        }
+
+        return redirect('/adminpanel/services')->with('success', $service->active ? 'Service diaktifkan.' : 'Service dinonaktifkan.');
     }
 
     /**

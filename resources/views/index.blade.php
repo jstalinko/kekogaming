@@ -68,7 +68,7 @@
                 </div>
                 <div class="row g-2 g-md-3">
                     @foreach ($productPopulers as $populer)
-                        @if ($populer->product?->item == '' || $populer->product?->item == null)
+                        @if ($populer->product?->item == '' || $populer->product?->item == null || !$populer->product?->service?->active)
                             @continue
                         @endif
                         <div class="col-lg-4 col-md-6 col-6">

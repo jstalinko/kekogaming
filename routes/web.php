@@ -10,6 +10,7 @@ use App\Http\Controllers\Crud\ProductsController;
 use App\Http\Controllers\Crud\ServicesController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PromoController;
+use App\Http\Controllers\ReferralController;
 
 /*
 |--------------------------------------------------------------------------
@@ -24,12 +25,15 @@ use App\Http\Controllers\PromoController;
 
 Route::get('/', [FrontendUser::class, 'index']);
 
-Route::get('/dashboard', [FrontendUser::class, 'homeView']);
+Route::get('/dashboard', [FrontendUser::class, 'homeView'])->middleware('auth');
 Route::get('/riwayat',[FrontendUser::class , 'riwayatView']);
 Route::get('/saldo/deposit', [FrontendUser::class, 'depositView']);
 Route::post('/saldo/deposit',[DashboardController::class , 'deposit']);
 Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView']);
+Route::get('/referral', [ReferralController::class, 'userIndex'])->middleware('auth')->name('user.referral');
+Route::post('/referral/withdraw', [ReferralController::class, 'userWithdraw'])->middleware('auth')->name('user.referral.withdraw');
 
+Route::get('/ref/{code}', [ReferralController::class, 'capture'])->name('referral.capture');
 Route::get('/cek-pesanan', [FrontendUser::class, 'cekPesananView']);
 Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
 Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
@@ -102,6 +106,7 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     
     Route::get('/orders/status', [OrdersController::class, 'changeStatus']);
     Route::get('/services/{id}/delete', [ServicesController::class, 'destroy']);
+    Route::post('/services/{id}/toggle', [ServicesController::class, 'toggleActive'])->name('adminpanel.services.toggle');
     Route::post('/services/{id}/edit', [ServicesController::class, 'update']);
     Route::post('/services/add', [ServicesController::class, 'store']);
     
@@ -110,6 +115,9 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     Route::get('/posts/{id}/delete' , [DashboardController::class , 'deletePost']);
     
     Route::get('/users/level' , [DashboardController::class , 'userLevelChange']);
+    Route::get('/referrals', [ReferralController::class, 'adminIndex'])->name('adminpanel.referrals');
+    Route::post('/referrals/withdrawals/{id}/approve', [ReferralController::class, 'adminApproveWithdrawal'])->name('adminpanel.referrals.approve');
+    Route::post('/referrals/withdrawals/{id}/reject', [ReferralController::class, 'adminRejectWithdrawal'])->name('adminpanel.referrals.reject');
     Route::post('/websetting',[DashboardController::class , 'webSetting']);
     Route::post('/websetting/banner/save', [DashboardController::class, 'saveBanners']);
     Route::post('/websetting/banner/delete', [DashboardController::class, 'deleteBanner']);
