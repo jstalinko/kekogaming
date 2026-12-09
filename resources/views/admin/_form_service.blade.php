@@ -26,7 +26,7 @@
                     </div>
                     <div class="col-md-6">
                         <label for="category" class="form-label small fw-semibold text-light">Category</label>
-                        @php $cat = ['game','pulsa','voucher','token','pln','prepaid','postpaid','sosmed','internet','lainnya']; @endphp
+                        @php $cat = array_keys(\App\Models\Services::CATEGORIES); @endphp
                         <select name="category" id="category" class="form-select">
                             @foreach ($cat as $c)
                                 <option value="{{ $c }}" @if ($isEdit && $edit->category == $c) selected @endif>

@@ -92,23 +92,20 @@
         @endif
 
         <!-- Interactive Category Pills & Quick Filter -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
-            <div class="cyber-category-pills" role="tablist">
-                <button type="button" class="cyber-pill-btn active" data-cat-target="game" onclick="switchCyberTab(this, 'game')">
-                    <i class="fa-solid fa-gamepad"></i> Top Up Game
-                </button>
-                <button type="button" class="cyber-pill-btn" data-cat-target="lainnya" onclick="switchCyberTab(this, 'lainnya')">
-                    <i class="fa-solid fa-tv"></i> Streaming & Voucher
-                </button>
-                <button type="button" class="cyber-pill-btn" data-cat-target="pulsa" onclick="switchCyberTab(this, 'pulsa')">
-                    <i class="fa-solid fa-mobile-screen-button"></i> Pulsa
-                </button>
-                <button type="button" class="cyber-pill-btn" data-cat-target="paketdata" onclick="switchCyberTab(this, 'paketdata')">
-                    <i class="fa-solid fa-wifi"></i> Paket Data
-                </button>
-                <button type="button" class="cyber-pill-btn" data-cat-target="listrik" onclick="switchCyberTab(this, 'listrik')">
-                    <i class="fa-solid fa-bolt"></i> Token Listrik
-                </button>
+        @php
+            $categories = \App\Models\Services::CATEGORIES;
+            $groupedServices = $products->groupBy('category');
+        @endphp
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-3 mb-3">
+            <div class="cyber-category-pills flex-wrap" role="tablist">
+                @foreach ($categories as $catKey => $catMeta)
+                    <button type="button"
+                        class="cyber-pill-btn {{ $loop->first ? 'active' : '' }}"
+                        data-cat-target="{{ $catKey }}"
+                        onclick="switchCyberTab(this, '{{ $catKey }}')">
+                        <i class="fa-solid {{ $catMeta['icon'] }}"></i> {{ $catMeta['label'] }}
+                    </button>
+                @endforeach
                 <button type="button" class="cyber-pill-btn" data-cat-target="all" onclick="switchCyberTab(this, 'all')">
                     <i class="fa-solid fa-layer-group"></i> Semua
                 </button>
@@ -117,165 +114,48 @@
             <div style="min-width: 240px;">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text"><i class="fa-solid fa-filter"></i></span>
-                    <input type="text" id="instantGameFilter" class="form-control" placeholder="Filter cepat nama game..." oninput="filterGamesGrid(this.value)">
+                    <input type="text" id="instantGameFilter" class="form-control" placeholder="Filter cepat nama layanan..." oninput="filterGamesGrid(this.value)">
                 </div>
             </div>
         </div>
 
-        <!-- Streaming Section -->
-        <div class="collapse cyber-cat-section mb-4" id="lainnya">
-            <div class="cyber-section-title">
-                <span class="cyber-accent-bar"></span>
-                <i class="fa-solid fa-tv"></i>
-                <span>Streaming & Entertainment</span>
-            </div>
-            <div class="row g-2 g-md-3">
-                @foreach ($products as $game)
-                    @php
-                        if ($game->category !== 'lainnya') {
-                            continue;
-                        }
-                    @endphp
-                    <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
-                        <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
-                            <div class="card border-0 card-new cyber-game-card">
-                                <div class="game-thumb-wrap">
-                                    <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
-                                </div>
-                                <div class="game-card-body">
-                                    <p class="game-title">{{ $game->name }}</p>
-                                    <p class="game-sub">{{ $game->products?->first()?->name ?? 'Instant' }}</p>
-                                </div>
+        @foreach ($categories as $catKey => $catMeta)
+            @php
+                $catServices = $groupedServices->get($catKey, collect());
+            @endphp
+            <div class="collapse {{ $loop->first ? 'show' : '' }} cyber-cat-section mb-4"
+                id="{{ $catKey }}"
+                data-has-items="{{ $catServices->isNotEmpty() ? '1' : '0' }}">
+                <div class="cyber-section-title">
+                    <span class="cyber-accent-bar"></span>
+                    <i class="fa-solid {{ $catMeta['icon'] }}"></i>
+                    <span>{{ $catMeta['label'] }}</span>
+                </div>
+                @if ($catServices->isNotEmpty())
+                    <div class="row g-2 g-md-3">
+                        @foreach ($catServices as $game)
+                            <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
+                                <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
+                                    <div class="card border-0 card-new cyber-game-card">
+                                        <div class="game-thumb-wrap">
+                                            <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
+                                        </div>
+                                        <div class="game-card-body">
+                                            <p class="game-title">{{ $game->name }}</p>
+                                            <p class="game-sub">{{ $game->products?->first()?->name ?? $catMeta['fallback_sub'] }}</p>
+                                        </div>
+                                    </div>
+                                </a>
                             </div>
-                        </a>
+                        @endforeach
                     </div>
-                @endforeach
-            </div>
-        </div>
-
-        <!-- Pulsa Section -->
-        <div class="collapse cyber-cat-section mb-4" id="pulsa">
-            <div class="cyber-section-title">
-                <span class="cyber-accent-bar"></span>
-                <i class="fa-solid fa-mobile-screen-button"></i>
-                <span>Pulsa Reguler</span>
-            </div>
-            <div class="row g-2 g-md-3">
-                @foreach ($products as $game)
-                    @php
-                        if ($game->category !== 'pulsa') {
-                            continue;
-                        }
-                    @endphp
-                    <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
-                        <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
-                            <div class="card border-0 card-new cyber-game-card">
-                                <div class="game-thumb-wrap">
-                                    <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
-                                </div>
-                                <div class="game-card-body">
-                                    <p class="game-title">{{ $game->name }}</p>
-                                    <p class="game-sub">{{ $game->products?->first()?->name ?? 'All Operator' }}</p>
-                                </div>
-                            </div>
-                        </a>
+                @else
+                    <div class="text-center py-4 rounded-3" style="background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 42, 133, 0.25);">
+                        <p class="text-muted small mb-0">Belum ada layanan untuk kategori {{ $catMeta['label'] }}.</p>
                     </div>
-                @endforeach
+                @endif
             </div>
-        </div>
-
-        <!-- Paket Data Section -->
-        <div class="collapse cyber-cat-section mb-4" id="paketdata">
-            <div class="cyber-section-title">
-                <span class="cyber-accent-bar"></span>
-                <i class="fa-solid fa-wifi"></i>
-                <span>Paket Data Internet</span>
-            </div>
-            <div class="row g-2 g-md-3">
-                @foreach ($products as $game)
-                    @php
-                        if ($game->category !== 'paket-internet') {
-                            continue;
-                        }
-                    @endphp
-                    <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
-                        <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
-                            <div class="card border-0 card-new cyber-game-card">
-                                <div class="game-thumb-wrap">
-                                    <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
-                                </div>
-                                <div class="game-card-body">
-                                    <p class="game-title">{{ $game->name }}</p>
-                                    <p class="game-sub">{{ $game->products?->first()?->name ?? 'Kuota Data' }}</p>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <!-- Token Listrik Section -->
-        <div class="collapse cyber-cat-section mb-4" id="listrik">
-            <div class="cyber-section-title">
-                <span class="cyber-accent-bar"></span>
-                <i class="fa-solid fa-bolt"></i>
-                <span>Token Listrik PLN</span>
-            </div>
-            <div class="row g-2 g-md-3">
-                @foreach ($products as $game)
-                    @php
-                        if ($game->category !== 'token') {
-                            continue;
-                        }
-                    @endphp
-                    <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
-                        <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
-                            <div class="card border-0 card-new cyber-game-card">
-                                <div class="game-thumb-wrap">
-                                    <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
-                                </div>
-                                <div class="game-card-body">
-                                    <p class="game-title">{{ $game->name }}</p>
-                                    <p class="game-sub">{{ $game->products?->first()?->name ?? 'Token PLN' }}</p>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <!-- Game Top Up Section (Default Active) -->
-        <div class="collapse show cyber-cat-section mb-4" id="game">
-            <div class="cyber-section-title">
-                <span class="cyber-accent-bar"></span>
-                <i class="fa-solid fa-gamepad"></i>
-                <span>Top Up Game</span>
-            </div>
-            <div class="row g-2 g-md-3">
-                @foreach ($products as $game)
-                    @php
-                        if ($game->category !== 'game') {
-                            continue;
-                        }
-                    @endphp
-                    <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
-                        <a href="{{ url('/order/' . $game->slug) }}" class="text-decoration-none d-block h-100">
-                            <div class="card border-0 card-new cyber-game-card">
-                                <div class="game-thumb-wrap">
-                                    <img src="{{ $game->image }}" alt="{{ $game->name }}" loading="lazy">
-                                </div>
-                                <div class="game-card-body">
-                                    <p class="game-title">{{ $game->name }}</p>
-                                    <p class="game-sub">{{ $game->products?->first()?->name ?? 'Top Up Instant' }}</p>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                @endforeach
-            </div>
-        </div>
+        @endforeach
 
         <!-- Artikel & Berita Terbaru (Xcashshop Style Blog Section) -->
         @php
@@ -353,7 +233,9 @@
             $(btn).addClass('active');
 
             if (targetId === 'all') {
-                $('.cyber-cat-section').addClass('show');
+                $('.cyber-cat-section').each(function() {
+                    $(this).toggleClass('show', $(this).data('has-items') == 1);
+                });
             } else {
                 $('.cyber-cat-section').removeClass('show');
                 $('#' + targetId).addClass('show');
@@ -362,9 +244,6 @@
 
         function filterGamesGrid(query) {
             var q = (query || '').toLowerCase().trim();
-            if (q.length > 0) {
-                $('.cyber-cat-section').addClass('show');
-            }
             $('.cyber-game-col').each(function() {
                 var title = $(this).data('title') || '';
                 if (title.indexOf(q) !== -1) {
@@ -373,6 +252,27 @@
                     $(this).hide();
                 }
             });
+
+            if (q.length > 0) {
+                $('.cyber-cat-section').each(function() {
+                    var hasVisible = $(this).find('.cyber-game-col:visible').length > 0;
+                    $(this).toggleClass('show', hasVisible);
+                });
+            } else {
+                var activeBtn = $('.cyber-pill-btn.active');
+                var activeTarget = activeBtn.data('cat-target') || 'game';
+                switchCyberTab(activeBtn[0], activeTarget);
+            }
         }
+
+        $(document).ready(function() {
+            var hash = window.location.hash ? window.location.hash.substring(1) : '';
+            if (hash) {
+                var targetBtn = $('.cyber-pill-btn[data-cat-target="' + hash + '"]');
+                if (targetBtn.length) {
+                    switchCyberTab(targetBtn[0], hash);
+                }
+            }
+        });
     </script>
 @endsection
