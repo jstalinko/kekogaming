@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
+    private const BANNER_COMPRESS_THRESHOLD_BYTES = 2 * 1024 * 1024;
+    private const BANNER_COMPRESS_QUALITY = 50;
     public function search(Request $request)
     {
         $search = $request->q;
@@ -333,10 +335,109 @@ class DashboardController extends Controller
         $bannerDest = public_path('assets/frontend/img');
         File::ensureDirectoryExists($bannerDest);
 
+        $fileSize = (int) $file->getSize();
+        if ($fileSize >= self::BANNER_COMPRESS_THRESHOLD_BYTES) {
+            $compressedPath = $this->compressBannerToHalf($file->getRealPath(), $fileSize, $bannerDest, $prefix);
+            if ($compressedPath !== null) {
+                return ['path' => $compressedPath, 'error' => null];
+            }
+        }
+
         $fileName = $prefix . '_' . time() . '_' . Str::random(4) . '.' . $ext;
         $file->move($bannerDest, $fileName);
 
         return ['path' => 'assets/frontend/img/' . $fileName, 'error' => null];
+    }
+
+    /**
+     * Compress banner image >= 2MB using GD to <= 50% of its original size (50% quality, downscaling if needed).
+     */
+    private function compressBannerToHalf(string $sourcePath, int $originalSize, string $bannerDest, string $prefix): ?string
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            return null;
+        }
+
+        $raw = @file_get_contents($sourcePath);
+        if ($raw === false) {
+            return null;
+        }
+
+        $sourceImage = @imagecreatefromstring($raw);
+        if ($sourceImage === false) {
+            return null;
+        }
+
+        $useWebp = function_exists('imagewebp');
+        $outExt = $useWebp ? 'webp' : 'jpg';
+        $targetSize = (int) floor($originalSize * 0.5);
+        $currentImage = $sourceImage;
+        $bestData = null;
+
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $encoded = $this->encodeGdImage($currentImage, $useWebp, self::BANNER_COMPRESS_QUALITY);
+            if ($encoded === null) {
+                break;
+            }
+
+            if ($bestData === null || strlen($encoded) < strlen($bestData)) {
+                $bestData = $encoded;
+            }
+
+            if (strlen($encoded) <= $targetSize) {
+                break;
+            }
+
+            $curW = imagesx($currentImage);
+            $curH = imagesy($currentImage);
+            $newW = max(1, (int) round($curW * 0.75));
+            $newH = max(1, (int) round($curH * 0.75));
+            if ($newW === $curW && $newH === $curH) {
+                break;
+            }
+
+            $resized = imagecreatetruecolor($newW, $newH);
+            if ($useWebp) {
+                imagealphablending($resized, false);
+                imagesavealpha($resized, true);
+                $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+                imagefilledrectangle($resized, 0, 0, $newW, $newH, $transparent);
+            } else {
+                $white = imagecolorallocate($resized, 255, 255, 255);
+                imagefilledrectangle($resized, 0, 0, $newW, $newH, $white);
+            }
+
+            imagecopyresampled($resized, $currentImage, 0, 0, 0, 0, $newW, $newH, $curW, $curH);
+            imagedestroy($currentImage);
+            $currentImage = $resized;
+        }
+
+        imagedestroy($currentImage);
+
+        if ($bestData === null || strlen($bestData) >= $originalSize) {
+            return null;
+        }
+
+        $fileName = $prefix . '_' . time() . '_' . Str::random(4) . '.' . $outExt;
+        file_put_contents($bannerDest . DIRECTORY_SEPARATOR . $fileName, $bestData);
+
+        return 'assets/frontend/img/' . $fileName;
+    }
+
+    private function encodeGdImage($gdImage, bool $useWebp, int $quality): ?string
+    {
+        ob_start();
+        if ($useWebp) {
+            imagepalettetotruecolor($gdImage);
+            imagealphablending($gdImage, true);
+            imagesavealpha($gdImage, true);
+            $ok = @imagewebp($gdImage, null, $quality);
+        } else {
+            $ok = @imagejpeg($gdImage, null, $quality);
+        }
+        $data = ob_get_clean();
+
+        return ($ok && is_string($data) && $data !== '') ? $data : null;
     }
 
     private function persistBanners(array $banners): void

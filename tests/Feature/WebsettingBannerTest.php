@@ -55,7 +55,52 @@ class WebsettingBannerTest extends TestCase
         $response->assertSee('/adminpanel/websetting/banner/save', false);
         $response->assertSee('/adminpanel/websetting/banner/delete', false);
         $response->assertSee('Upload &amp; Simpan Banner', false);
+        $response->assertSee('banner-auto-compress', false);
         $response->assertDontSee('delete_banners[]', false);
+    }
+
+    public function test_banner_image_at_or_above_2mb_is_auto_compressed_to_at_most_50_percent()
+    {
+        $tmpPath = sys_get_temp_dir() . '/big_banner_' . uniqid() . '.png';
+        $im = imagecreatetruecolor(1200, 800);
+        for ($y = 0; $y < 800; $y += 2) {
+            for ($x = 0; $x < 1200; $x += 2) {
+                $color = imagecolorallocate($im, ($x * 7 + $y) % 256, ($y * 13 + $x) % 256, (($x ^ $y) * 5) % 256);
+                imagefilledrectangle($im, $x, $y, $x + 1, $y + 1, $color);
+            }
+        }
+        // Save with compression level 0 (uncompressed PNG) so size is > 2MB
+        imagepng($im, $tmpPath, 0);
+        imagedestroy($im);
+
+        $originalSize = filesize($tmpPath);
+        $this->assertGreaterThanOrEqual(2 * 1024 * 1024, $originalSize);
+
+        $uploadedFile = new UploadedFile($tmpPath, 'big-banner.png', 'image/png', null, true);
+
+        $response = $this->actingAs($this->adminUser())->post('/adminpanel/websetting/banner/save', [
+            'banners_submitted' => '1',
+            'new_banners' => [$uploadedFile],
+            'new_banner_title' => 'Banner Besar',
+            'new_banner_url' => '',
+        ]);
+
+        if (file_exists($tmpPath)) {
+            unlink($tmpPath);
+        }
+
+        $response->assertRedirect('/adminpanel/websetting');
+        $response->assertSessionHas('success');
+
+        $banners = getWebBanners();
+        $this->assertCount(1, $banners);
+        $savedPath = public_path($banners[0]['image']);
+        $this->createdFiles[] = $savedPath;
+
+        $this->assertFileExists($savedPath);
+        $compressedSize = filesize($savedPath);
+        $this->assertLessThanOrEqual((int) floor($originalSize * 0.5), $compressedSize);
+        $this->assertNotFalse(@imagecreatefromstring(file_get_contents($savedPath)));
     }
 
     public function test_admin_can_upload_and_save_banner_directly()

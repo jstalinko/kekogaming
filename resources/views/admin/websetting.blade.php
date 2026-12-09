@@ -139,7 +139,8 @@
 
                                         <div class="mb-2">
                                             <label class="form-label small text-muted mb-1">Ganti Gambar Slide #{{ $idx + 1 }}</label>
-                                            <input type="file" name="replace_banners[{{ $idx }}]" accept="image/*" class="form-control form-control-sm">
+                                            <input type="file" name="replace_banners[{{ $idx }}]" accept="image/*" class="form-control form-control-sm banner-auto-compress">
+                                            <div class="banner-compress-status small text-pink-light mt-1" style="font-size: 0.72rem;"></div>
                                         </div>
 
                                         <div class="mb-2">
@@ -170,11 +171,12 @@
                     <h6 class="fw-bold text-white mb-2">
                         <i class="fa-solid fa-circle-plus text-pink me-1"></i> Tambah Slide Banner Baru
                     </h6>
-                    <p class="text-muted small mb-3">Pilih satu atau beberapa file gambar sekaligus lalu klik tombol Upload &amp; Simpan Banner.</p>
+                    <p class="text-muted small mb-3">Pilih satu atau beberapa file gambar sekaligus lalu klik tombol Upload &amp; Simpan Banner. Gambar berukuran &ge; 2MB akan otomatis dikompres hingga 50%.</p>
                     <div class="row g-3 align-items-end">
                         <div class="col-md-5">
                             <label class="form-label small fw-semibold text-light">Upload Gambar Banner Baru</label>
-                            <input type="file" name="new_banners[]" accept="image/*" multiple class="form-control">
+                            <input type="file" name="new_banners[]" accept="image/*" multiple class="form-control banner-auto-compress">
+                            <div class="banner-compress-status small text-pink-light mt-1" style="font-size: 0.72rem;"></div>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold text-light">Judul Banner Baru (Opsional)</label>
@@ -264,6 +266,166 @@
     </form>
 
     <script>
+        (function() {
+            var TWO_MB = 2 * 1024 * 1024;
+            var activeCompressCount = 0;
+
+            function formatMb(bytes) {
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+
+            function setSubmitDisabled(disabled) {
+                var buttons = document.querySelectorAll('form[action$="/adminpanel/websetting"] button[type="submit"]');
+                buttons.forEach(function(btn) {
+                    btn.disabled = disabled;
+                });
+            }
+
+            function canvasToBlobAsync(canvas, mime, quality) {
+                return new Promise(function(resolve) {
+                    canvas.toBlob(function(blob) {
+                        resolve(blob);
+                    }, mime, quality);
+                });
+            }
+
+            function loadImageFromFile(file) {
+                return new Promise(function(resolve, reject) {
+                    var url = URL.createObjectURL(file);
+                    var img = new Image();
+                    img.onload = function() {
+                        URL.revokeObjectURL(url);
+                        resolve(img);
+                    };
+                    img.onerror = function(err) {
+                        URL.revokeObjectURL(url);
+                        reject(err);
+                    };
+                    img.src = url;
+                });
+            }
+
+            async function compressImageToHalf(file) {
+                var img = await loadImageFromFile(file);
+                var width = img.naturalWidth || img.width;
+                var height = img.naturalHeight || img.height;
+                var targetBytes = Math.floor(file.size * 0.5);
+                var canvas = document.createElement('canvas');
+                var ctx = canvas.getContext('2d');
+                var mime = 'image/webp';
+                var ext = 'webp';
+
+                // Check webp support in canvas
+                canvas.width = 1;
+                canvas.height = 1;
+                if (canvas.toDataURL('image/webp').indexOf('data:image/webp') !== 0) {
+                    mime = 'image/jpeg';
+                    ext = 'jpg';
+                }
+
+                var bestBlob = null;
+                var curW = width;
+                var curH = height;
+
+                for (var attempt = 0; attempt < 6; attempt++) {
+                    canvas.width = curW;
+                    canvas.height = curH;
+                    if (mime === 'image/jpeg') {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, curW, curH);
+                    } else {
+                        ctx.clearRect(0, 0, curW, curH);
+                    }
+                    ctx.drawImage(img, 0, 0, curW, curH);
+
+                    var blob = await canvasToBlobAsync(canvas, mime, 0.5);
+                    if (!blob) {
+                        break;
+                    }
+                    if (!bestBlob || blob.size < bestBlob.size) {
+                        bestBlob = blob;
+                    }
+                    if (blob.size <= targetBytes && blob.size < TWO_MB) {
+                        break;
+                    }
+
+                    var nextW = Math.max(1, Math.round(curW * 0.75));
+                    var nextH = Math.max(1, Math.round(curH * 0.75));
+                    if (nextW === curW && nextH === curH) {
+                        break;
+                    }
+                    curW = nextW;
+                    curH = nextH;
+                }
+
+                if (!bestBlob || bestBlob.size >= file.size) {
+                    return file;
+                }
+
+                var baseName = file.name.replace(/\.[^.]+$/, '');
+                return new File([bestBlob], baseName + '.' + ext, {
+                    type: mime,
+                    lastModified: Date.now()
+                });
+            }
+
+            document.querySelectorAll('.banner-auto-compress').forEach(function(input) {
+                input.addEventListener('change', async function() {
+                    var files = Array.prototype.slice.call(this.files || []);
+                    var statusEl = this.parentElement.querySelector('.banner-compress-status');
+                    if (statusEl) {
+                        statusEl.textContent = '';
+                    }
+                    if (!files.length) {
+                        return;
+                    }
+
+                    var needsCompression = files.some(function(f) {
+                        return f.size >= TWO_MB && f.type && f.type.indexOf('image/') === 0;
+                    });
+                    if (!needsCompression) {
+                        return;
+                    }
+
+                    activeCompressCount++;
+                    setSubmitDisabled(true);
+                    if (statusEl) {
+                        statusEl.textContent = 'Mengompres gambar >= 2MB ke 50%...';
+                    }
+
+                    try {
+                        var dt = new DataTransfer();
+                        var summaries = [];
+
+                        for (var i = 0; i < files.length; i++) {
+                            var orig = files[i];
+                            if (orig.size >= TWO_MB && orig.type && orig.type.indexOf('image/') === 0) {
+                                var compressed = await compressImageToHalf(orig);
+                                dt.items.add(compressed);
+                                summaries.push(orig.name + ' (' + formatMb(orig.size) + ' → ' + formatMb(compressed.size) + ')');
+                            } else {
+                                dt.items.add(orig);
+                            }
+                        }
+
+                        this.files = dt.files;
+                        if (statusEl && summaries.length) {
+                            statusEl.textContent = 'Auto-compress 50%: ' + summaries.join(', ');
+                        }
+                    } catch (e) {
+                        if (statusEl) {
+                            statusEl.textContent = '';
+                        }
+                    } finally {
+                        activeCompressCount = Math.max(0, activeCompressCount - 1);
+                        if (activeCompressCount === 0) {
+                            setSubmitDisabled(false);
+                        }
+                    }
+                });
+            });
+        })();
+
         function deleteBanner(index) {
             document.getElementById('deleteBannerIndex').value = index;
             document.getElementById('deleteBannerForm').submit();
