@@ -103,8 +103,8 @@ class FrontendUser extends Controller
 
     public function detailPost(Request $request)
     {
-        $data['post'] = Posts::where('slug',$request->slug)->first();
-        return view('pages',$data);
+        $data['post'] = Posts::where('slug', $request->slug)->firstOrFail();
+        return view('pages', $data);
     }
 
 }

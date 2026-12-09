@@ -9,7 +9,7 @@
     <footer class="cyber-footer text-white pt-5 pb-4 mt-5">
         <div class="container">
             <div class="row g-4 pb-4">
-                <div class="col-lg-5 col-md-6">
+                <div class="col-lg-3 col-md-12">
                     @php
                         $webSetting = \App\Models\Settings::first();
                     @endphp
@@ -34,7 +34,7 @@
                     </div>
                 </div>
 
-                <div class="col-lg-2 col-md-3 col-6">
+                <div class="col-lg-2 col-md-4 col-6">
                     <h6 class="fw-bold text-white text-uppercase mb-3" style="letter-spacing: 0.8px; font-size: 0.82rem;">
                         <span class="text-pink">#</span> Navigasi
                     </h6>
@@ -42,13 +42,38 @@
                         <li><a href="{{ url('/') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Beranda</a></li>
                         <li><a href="{{ url('/cek-pesanan') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Cek Pesanan</a></li>
                         <li><a href="{{ url('/daftar-harga') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Daftar Harga</a></li>
-                        @foreach (\App\Models\Posts::where('type', 'page')->limit(4)->get() as $map)
-                            <li><a href="/p/{{ $map->slug }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> {{ $map->title }}</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-3 col-md-4 col-6">
+                    <h6 class="fw-bold text-white text-uppercase mb-3" style="letter-spacing: 0.8px; font-size: 0.82rem;">
+                        <span class="text-pink">#</span> Informasi
+                    </h6>
+                    @php
+                        $footerPageDefaults = [
+                            'kebijakan-privasi' => 'Kebijakan Privasi',
+                            'syarat-ketentuan' => 'Syarat Ketentuan',
+                            'ketentuan-pengembalian-dana' => 'Ketentuan Pengembalian Dana',
+                            'panduan-program-referral' => 'Panduan Program Referral',
+                            'panduan-program-reseller' => 'Panduan Program Reseller',
+                        ];
+                        $footerPages = \App\Models\Posts::where('type', 'page')
+                            ->whereIn('slug', array_keys($footerPageDefaults))
+                            ->get()
+                            ->keyBy('slug');
+                    @endphp
+                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                        @foreach ($footerPageDefaults as $slug => $defaultTitle)
+                            <li>
+                                <a href="{{ url('/p/' . $slug) }}" class="cyber-footer-link">
+                                    <i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> {{ $footerPages->get($slug)?->title ?? $defaultTitle }}
+                                </a>
+                            </li>
                         @endforeach
                     </ul>
                 </div>
 
-                <div class="col-lg-3 col-md-3 col-6">
+                <div class="col-lg-2 col-md-4 col-6">
                     <h6 class="fw-bold text-white text-uppercase mb-3" style="letter-spacing: 0.8px; font-size: 0.82rem;">
                         <span class="text-pink">#</span> Game Populer
                     </h6>

@@ -10,6 +10,8 @@
     @if ($webSetting && $webSetting->web_title != null)
         @if (Request::is('order/*'))
             <title>{{ \App\Models\Services::where('slug', Request::segment(2))->first()?->name }} | {{ $webSetting->web_title }}</title>
+        @elseif (Request::is('p/*'))
+            <title>{{ \App\Models\Posts::where('slug', Request::segment(2))->first()?->title ?? 'Halaman' }} | {{ $webSetting->web_title }}</title>
         @else
             <title>{{ $webSetting->web_title }}</title>
         @endif

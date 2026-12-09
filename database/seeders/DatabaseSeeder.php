@@ -205,5 +205,7 @@ class DatabaseSeeder extends Seeder
         \App\Models\Orders::factory(100)->create();
 
         \App\Models\Posts::factory(100)->create();
+
+        $this->call(PageSeeder::class);
     }
 }
