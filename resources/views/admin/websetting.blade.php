@@ -6,6 +6,11 @@
             <i class="fa-solid fa-circle-check me-2"></i>{{ session('success') }}
         </div>
     @endif
+    @if (session('error'))
+        <div class="alert alert-danger rounded-3 border-0 mb-3" style="background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+            <i class="fa-solid fa-circle-exclamation me-2"></i>{{ session('error') }}
+        </div>
+    @endif
 
     <form action="/adminpanel/websetting" method="post" enctype="multipart/form-data">
         @csrf
@@ -109,61 +114,64 @@
                 </span>
             </div>
             <div class="card-body p-3 p-md-4">
-                <div class="row g-3 mb-4">
-                    @foreach ($banners as $idx => $banner)
-                        <div class="col-lg-4 col-md-6">
-                            <div class="p-3 rounded-4 h-100 d-flex flex-column justify-content-between"
-                                style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255, 42, 133, 0.25);">
-                                <div>
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <span class="badge rounded-pill bg-primary">Slide #{{ $idx + 1 }}</span>
-                                        @if (count($banners) > 1)
-                                            <div class="form-check form-switch mb-0">
-                                                <input class="form-check-input" type="checkbox" name="delete_banners[]"
-                                                    value="{{ $idx }}" id="del_banner_{{ $idx }}">
-                                                <label class="form-check-label small text-danger fw-semibold" for="del_banner_{{ $idx }}">
-                                                    Hapus
-                                                </label>
-                                            </div>
-                                        @endif
-                                    </div>
-
-                                    <input type="hidden" name="existing_banners[{{ $idx }}]" value="{{ $banner['image'] }}">
-
-                                    <div class="rounded-3 overflow-hidden mb-3" style="height: 130px; background: #090910; border: 1px solid rgba(255,255,255,0.08);">
-                                        <img src="{{ asset($banner['image']) }}" alt="{{ $banner['title'] ?? 'Banner' }}"
-                                            class="w-100 h-100" style="object-fit: cover;">
-                                    </div>
-
-                                    <div class="mb-2">
-                                        <label class="form-label small text-muted mb-1">Ganti Gambar Slide #{{ $idx + 1 }}</label>
-                                        <input type="file" name="replace_banners[{{ $idx }}]" accept="image/*" class="form-control form-control-sm">
-                                    </div>
-
-                                    <div class="mb-2">
-                                        <label class="form-label small text-muted mb-1">Judul / Alt Slide</label>
-                                        <input type="text" name="banner_titles[{{ $idx }}]" value="{{ $banner['title'] ?? 'Banner ' . ($idx + 1) }}"
-                                            class="form-control form-control-sm" placeholder="Contoh: Promo Diamond MLBB">
-                                    </div>
-
+                <input type="hidden" name="banners_submitted" value="1">
+                @if (count($banners) > 0)
+                    <div class="row g-3 mb-4">
+                        @foreach ($banners as $idx => $banner)
+                            <div class="col-lg-4 col-md-6">
+                                <div class="p-3 rounded-4 h-100 d-flex flex-column justify-content-between"
+                                    style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255, 42, 133, 0.25);">
                                     <div>
-                                        <label class="form-label small text-muted mb-1">Link Tujuan (Opsional)</label>
-                                        <input type="text" name="banner_urls[{{ $idx }}]" value="{{ $banner['url'] ?? '' }}"
-                                            class="form-control form-control-sm" placeholder="Contoh: /order/mobile-legends">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="badge rounded-pill bg-primary">Slide #{{ $idx + 1 }}</span>
+                                            <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2"
+                                                onclick="deleteBanner({{ $idx }})" title="Hapus Slide #{{ $idx + 1 }}">
+                                                <i class="fa-solid fa-trash me-1"></i>Hapus
+                                            </button>
+                                        </div>
+
+                                        <input type="hidden" name="existing_banners[{{ $idx }}]" value="{{ $banner['image'] }}">
+
+                                        <div class="rounded-3 overflow-hidden mb-3" style="height: 130px; background: #090910; border: 1px solid rgba(255,255,255,0.08);">
+                                            <img src="{{ asset($banner['image']) }}" alt="{{ $banner['title'] ?? 'Banner' }}"
+                                                class="w-100 h-100" style="object-fit: cover;">
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <label class="form-label small text-muted mb-1">Ganti Gambar Slide #{{ $idx + 1 }}</label>
+                                            <input type="file" name="replace_banners[{{ $idx }}]" accept="image/*" class="form-control form-control-sm">
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <label class="form-label small text-muted mb-1">Judul / Alt Slide</label>
+                                            <input type="text" name="banner_titles[{{ $idx }}]" value="{{ $banner['title'] ?? 'Banner ' . ($idx + 1) }}"
+                                                class="form-control form-control-sm" placeholder="Contoh: Promo Diamond MLBB">
+                                        </div>
+
+                                        <div>
+                                            <label class="form-label small text-muted mb-1">Link Tujuan (Opsional)</label>
+                                            <input type="text" name="banner_urls[{{ $idx }}]" value="{{ $banner['url'] ?? '' }}"
+                                                class="form-control form-control-sm" placeholder="Contoh: /order/mobile-legends">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    @endforeach
-                </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-center py-4 mb-4 rounded-4" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.12);">
+                        <i class="fa-solid fa-images text-pink fs-3 mb-2 d-block"></i>
+                        <p class="text-muted small mb-0">Belum ada slide banner aktif. Upload gambar banner baru di bawah ini.</p>
+                    </div>
+                @endif
 
                 <!-- Add New Banner Slide Box -->
                 <div class="p-3 p-md-4 rounded-4" style="background: rgba(255, 42, 133, 0.05); border: 1px dashed rgba(255, 42, 133, 0.35);">
                     <h6 class="fw-bold text-white mb-2">
                         <i class="fa-solid fa-circle-plus text-pink me-1"></i> Tambah Slide Banner Baru
                     </h6>
-                    <p class="text-muted small mb-3">Pilih satu atau beberapa file gambar sekaligus untuk ditambahkan ke slider halaman depan.</p>
-                    <div class="row g-3">
+                    <p class="text-muted small mb-3">Pilih satu atau beberapa file gambar sekaligus lalu klik tombol Upload &amp; Simpan Banner.</p>
+                    <div class="row g-3 align-items-end">
                         <div class="col-md-5">
                             <label class="form-label small fw-semibold text-light">Upload Gambar Banner Baru</label>
                             <input type="file" name="new_banners[]" accept="image/*" multiple class="form-control">
@@ -176,6 +184,11 @@
                             <label class="form-label small fw-semibold text-light">Link Tujuan (Opsional)</label>
                             <input type="text" name="new_banner_url" class="form-control" placeholder="/order/valorant">
                         </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-end">
+                        <button type="submit" formaction="{{ url('/adminpanel/websetting/banner/save') }}" class="btn btn-primary px-4">
+                            <i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload &amp; Simpan Banner
+                        </button>
                     </div>
                 </div>
             </div>
@@ -245,7 +258,16 @@
         </div>
     </form>
 
+    <form id="deleteBannerForm" action="{{ url('/adminpanel/websetting/banner/delete') }}" method="POST" class="d-none">
+        @csrf
+        <input type="hidden" name="index" id="deleteBannerIndex">
+    </form>
+
     <script>
+        function deleteBanner(index) {
+            document.getElementById('deleteBannerIndex').value = index;
+            document.getElementById('deleteBannerForm').submit();
+        }
         function addMyIpToWhitelist(ip) {
             var el = document.getElementById('maintenance_whitelist_ips');
             var current = el.value.trim();

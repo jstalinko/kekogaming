@@ -111,5 +111,7 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     
     Route::get('/users/level' , [DashboardController::class , 'userLevelChange']);
     Route::post('/websetting',[DashboardController::class , 'webSetting']);
+    Route::post('/websetting/banner/save', [DashboardController::class, 'saveBanners']);
+    Route::post('/websetting/banner/delete', [DashboardController::class, 'deleteBanner']);
 
 });

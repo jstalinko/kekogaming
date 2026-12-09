@@ -7,7 +7,10 @@ use App\Models\Orders;
 use App\Models\Settings;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -167,53 +170,18 @@ class DashboardController extends Controller
         ];
 
         // Process Slider Banners
-        $bannerDest = public_path('/assets/frontend/img');
-        $updatedBanners = [];
-        $existingBanners = $request->input('existing_banners', []);
-        $bannerTitles = $request->input('banner_titles', []);
-        $bannerUrls = $request->input('banner_urls', []);
-        $deleteBanners = $request->input('delete_banners', []);
-        $replaceFiles = $request->file('replace_banners', []);
-
-        foreach ($existingBanners as $idx => $imgPath) {
-            if (in_array((string) $idx, array_map('strval', $deleteBanners), true)) {
-                continue;
+        if (
+            $request->boolean('banners_submitted')
+            || $request->has('existing_banners')
+            || $request->hasFile('new_banners')
+            || $request->hasFile('replace_banners')
+        ) {
+            $bannerResult = $this->processBannerUpdates($request);
+            if ($bannerResult['error'] !== null) {
+                return redirect('/adminpanel/websetting')->with('error', $bannerResult['error']);
             }
-            $currentImg = $imgPath;
-            if (isset($replaceFiles[$idx]) && $replaceFiles[$idx]->isValid()) {
-                $file = $replaceFiles[$idx];
-                $fileName = 'banner_' . time() . '_' . $idx . '.' . $file->extension();
-                $file->move($bannerDest, $fileName);
-                $currentImg = 'assets/frontend/img/' . $fileName;
-            }
-            $updatedBanners[] = [
-                'image' => $currentImg,
-                'title' => $bannerTitles[$idx] ?? ('Banner ' . (count($updatedBanners) + 1)),
-                'url' => $bannerUrls[$idx] ?? '',
-            ];
-        }
-
-        if ($request->hasFile('new_banners')) {
-            foreach ($request->file('new_banners') as $nIdx => $newFile) {
-                if ($newFile && $newFile->isValid()) {
-                    $fileName = 'banner_new_' . time() . '_' . $nIdx . '.' . $newFile->extension();
-                    $newFile->move($bannerDest, $fileName);
-                    $updatedBanners[] = [
-                        'image' => 'assets/frontend/img/' . $fileName,
-                        'title' => $request->input('new_banner_title') ?: ('Banner ' . (count($updatedBanners) + 1)),
-                        'url' => $request->input('new_banner_url') ?: '',
-                    ];
-                }
-            }
-        }
-
-        if (count($updatedBanners) > 0) {
-            file_put_contents(
-                storage_path('app/banners.json'),
-                json_encode(array_values($updatedBanners), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-            if (\Illuminate\Support\Facades\Schema::hasColumn('settings', 'banners')) {
-                $data['banners'] = json_encode(array_values($updatedBanners));
+            if (Schema::hasColumn('settings', 'banners')) {
+                $data['banners'] = json_encode(array_values($bannerResult['banners']));
             }
         }
 
@@ -232,6 +200,177 @@ class DashboardController extends Controller
         $db->update($data);
 
         return redirect('/adminpanel/websetting')->with('success' , 'Successfully updated data');
+    }
+
+    /**
+     * Save banner updates (upload, replace, metadata) directly from websetting.
+     */
+    public function saveBanners(Request $request)
+    {
+        $result = $this->processBannerUpdates($request);
+        if ($result['error'] !== null) {
+            return redirect('/adminpanel/websetting')->with('error', $result['error']);
+        }
+
+        if (Schema::hasColumn('settings', 'banners')) {
+            DB::table('settings')->update([
+                'banners' => json_encode(array_values($result['banners'])),
+            ]);
+        }
+
+        return redirect('/adminpanel/websetting')->with('success', 'Banner berhasil disimpan');
+    }
+
+    /**
+     * Delete a single banner slide by index immediately.
+     */
+    public function deleteBanner(Request $request)
+    {
+        $index = $request->input('index');
+        if ($index === null || $index === '' || !is_numeric($index)) {
+            return redirect('/adminpanel/websetting')->with('error', 'Slide banner tidak valid');
+        }
+
+        $idx = (int) $index;
+        $banners = getWebBanners();
+        if (!array_key_exists($idx, $banners)) {
+            return redirect('/adminpanel/websetting')->with('error', 'Slide banner tidak ditemukan');
+        }
+
+        $removedImage = $banners[$idx]['image'] ?? '';
+        unset($banners[$idx]);
+        $remaining = array_values($banners);
+
+        $this->persistBanners($remaining);
+        $this->removeUnusedUploadedBanner($removedImage, $remaining);
+
+        if (Schema::hasColumn('settings', 'banners')) {
+            DB::table('settings')->update([
+                'banners' => json_encode($remaining),
+            ]);
+        }
+
+        return redirect('/adminpanel/websetting')->with('success', 'Banner berhasil dihapus');
+    }
+
+    private function processBannerUpdates(Request $request): array
+    {
+        $existingBanners = $request->input('existing_banners', []);
+        $bannerTitles = $request->input('banner_titles', []);
+        $bannerUrls = $request->input('banner_urls', []);
+        $deleteBanners = array_map('strval', (array) $request->input('delete_banners', []));
+        $replaceFiles = $request->file('replace_banners', []);
+        $updatedBanners = [];
+        $replacedImages = [];
+
+        foreach ($existingBanners as $idx => $imgPath) {
+            if (in_array((string) $idx, $deleteBanners, true)) {
+                $replacedImages[] = $imgPath;
+                continue;
+            }
+
+            $currentImg = $imgPath;
+            if (isset($replaceFiles[$idx]) && $replaceFiles[$idx] instanceof UploadedFile) {
+                $uploaded = $this->storeUploadedBanner($replaceFiles[$idx], 'banner_' . $idx);
+                if ($uploaded['error'] !== null) {
+                    return ['banners' => [], 'error' => $uploaded['error']];
+                }
+                $replacedImages[] = $imgPath;
+                $currentImg = $uploaded['path'];
+            }
+
+            $updatedBanners[] = [
+                'image' => $currentImg,
+                'title' => trim((string) ($bannerTitles[$idx] ?? '')) ?: ('Banner ' . (count($updatedBanners) + 1)),
+                'url' => trim((string) ($bannerUrls[$idx] ?? '')),
+            ];
+        }
+
+        if ($request->hasFile('new_banners')) {
+            $newFiles = $request->file('new_banners');
+            if (!is_array($newFiles)) {
+                $newFiles = [$newFiles];
+            }
+
+            foreach ($newFiles as $nIdx => $newFile) {
+                if (!$newFile instanceof UploadedFile) {
+                    continue;
+                }
+                $uploaded = $this->storeUploadedBanner($newFile, 'banner_new_' . $nIdx);
+                if ($uploaded['error'] !== null) {
+                    return ['banners' => [], 'error' => $uploaded['error']];
+                }
+                $updatedBanners[] = [
+                    'image' => $uploaded['path'],
+                    'title' => trim((string) $request->input('new_banner_title', '')) ?: ('Banner ' . (count($updatedBanners) + 1)),
+                    'url' => trim((string) $request->input('new_banner_url', '')),
+                ];
+            }
+        }
+
+        $updatedBanners = array_values($updatedBanners);
+        $this->persistBanners($updatedBanners);
+
+        foreach ($replacedImages as $oldImg) {
+            $this->removeUnusedUploadedBanner($oldImg, $updatedBanners);
+        }
+
+        return ['banners' => $updatedBanners, 'error' => null];
+    }
+
+    private function storeUploadedBanner(UploadedFile $file, string $prefix): array
+    {
+        if (!$file->isValid()) {
+            return ['path' => null, 'error' => 'Gagal mengupload banner: ' . $file->getErrorMessage()];
+        }
+
+        $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension());
+        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'jfif'];
+        if (!in_array($ext, $allowed, true)) {
+            return ['path' => null, 'error' => 'Format file banner harus berupa gambar (jpg, jpeg, png, gif, webp).'];
+        }
+
+        $bannerDest = public_path('assets/frontend/img');
+        File::ensureDirectoryExists($bannerDest);
+
+        $fileName = $prefix . '_' . time() . '_' . Str::random(4) . '.' . $ext;
+        $file->move($bannerDest, $fileName);
+
+        return ['path' => 'assets/frontend/img/' . $fileName, 'error' => null];
+    }
+
+    private function persistBanners(array $banners): void
+    {
+        File::ensureDirectoryExists(storage_path('app'));
+        file_put_contents(
+            storage_path('app/banners.json'),
+            json_encode(array_values($banners), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        );
+    }
+
+    private function removeUnusedUploadedBanner(string $imgPath, array $remainingBanners): void
+    {
+        if ($imgPath === '') {
+            return;
+        }
+
+        $filename = basename($imgPath);
+        $isCustomUpload = str_starts_with($imgPath, 'assets/frontend/img/')
+            && (str_starts_with($filename, 'banner_') || str_starts_with($filename, 'banner_new_'));
+        if (!$isCustomUpload) {
+            return;
+        }
+
+        foreach ($remainingBanners as $banner) {
+            if (($banner['image'] ?? '') === $imgPath) {
+                return;
+            }
+        }
+
+        $fullPath = public_path($imgPath);
+        if (File::exists($fullPath)) {
+            File::delete($fullPath);
+        }
     }
 
     public function deposit(Request $request)

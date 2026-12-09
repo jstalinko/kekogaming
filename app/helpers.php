@@ -52,7 +52,7 @@ function getWebBanners()
     $jsonPath = storage_path('app/banners.json');
     if (file_exists($jsonPath)) {
         $decoded = json_decode(file_get_contents($jsonPath), true);
-        if (is_array($decoded) && count($decoded) > 0) {
+        if (is_array($decoded)) {
             return array_values($decoded);
         }
     }

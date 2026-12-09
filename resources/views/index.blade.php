@@ -6,38 +6,40 @@
         @php
             $heroBanners = getWebBanners();
         @endphp
-        <div class="cyber-hero-wrap mb-3">
-            <div id="cyberHeroCarousel" class="carousel slide" data-bs-ride="carousel">
-                <div class="carousel-indicators">
-                    @foreach ($heroBanners as $bIdx => $bItem)
-                        <button type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide-to="{{ $bIdx }}"
-                            class="{{ $bIdx === 0 ? 'active' : '' }}" aria-current="{{ $bIdx === 0 ? 'true' : 'false' }}"
-                            aria-label="Slide {{ $bIdx + 1 }}"></button>
-                    @endforeach
-                </div>
-                <div class="carousel-inner">
-                    @foreach ($heroBanners as $bIdx => $bItem)
-                        <div class="carousel-item {{ $bIdx === 0 ? 'active' : '' }}" data-bs-interval="4500">
-                            @if (!empty($bItem['url']))
-                                <a href="{{ $bItem['url'] }}">
+        @if (count($heroBanners) > 0)
+            <div class="cyber-hero-wrap mb-3">
+                <div id="cyberHeroCarousel" class="carousel slide" data-bs-ride="carousel">
+                    <div class="carousel-indicators">
+                        @foreach ($heroBanners as $bIdx => $bItem)
+                            <button type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide-to="{{ $bIdx }}"
+                                class="{{ $bIdx === 0 ? 'active' : '' }}" aria-current="{{ $bIdx === 0 ? 'true' : 'false' }}"
+                                aria-label="Slide {{ $bIdx + 1 }}"></button>
+                        @endforeach
+                    </div>
+                    <div class="carousel-inner">
+                        @foreach ($heroBanners as $bIdx => $bItem)
+                            <div class="carousel-item {{ $bIdx === 0 ? 'active' : '' }}" data-bs-interval="4500">
+                                @if (!empty($bItem['url']))
+                                    <a href="{{ $bItem['url'] }}">
+                                        <img src="{{ asset($bItem['image']) }}" class="d-block w-100" alt="{{ $bItem['title'] ?? 'Banner ' . ($bIdx + 1) }}">
+                                    </a>
+                                @else
                                     <img src="{{ asset($bItem['image']) }}" class="d-block w-100" alt="{{ $bItem['title'] ?? 'Banner ' . ($bIdx + 1) }}">
-                                </a>
-                            @else
-                                <img src="{{ asset($bItem['image']) }}" class="d-block w-100" alt="{{ $bItem['title'] ?? 'Banner ' . ($bIdx + 1) }}">
-                            @endif
-                        </div>
-                    @endforeach
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
                 </div>
-                <button class="carousel-control-prev" type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide="prev">
-                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                    <span class="visually-hidden">Previous</span>
-                </button>
-                <button class="carousel-control-next" type="button" data-bs-target="#cyberHeroCarousel" data-bs-slide="next">
-                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                    <span class="visually-hidden">Next</span>
-                </button>
             </div>
-        </div>
+        @endif
 
         <!-- Cyber Info Ticker -->
         <div class="cyber-ticker mb-4">
