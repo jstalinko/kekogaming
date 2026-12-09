@@ -101,20 +101,61 @@
                     </div>
                 </div>
 
-                <!-- STEP 2: PILIH NOMINAL -->
+                <!-- STEP 2: PILIH ITEM -->
                 <div class="cyber-step-card">
-                    <div class="cyber-step-header">
+                    <div class="cyber-step-header flex-wrap gap-2">
                         <div class="cyber-step-title-group">
                             <span class="cyber-step-number">02</span>
                             <div>
-                                <h5 class="cyber-step-title">Pilih Nominal Layanan</h5>
+                                <h5 class="cyber-step-title">Pilih Item</h5>
                                 <small class="text-muted" style="font-size: 0.76rem;">Klik salah satu item di bawah untuk melihat metode pembayaran</small>
                             </div>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4">
-                        <div class="row g-2 g-md-3">
-                            @foreach (\App\Models\Products::where('service_id', $service->id)->get() as $product)
+                        @php
+                            $itemList = $products ?? \App\Models\Products::with('service')
+                                ->withCount('orders')
+                                ->where('service_id', $service->id)
+                                ->orderBy('price', 'asc')
+                                ->get();
+                            $initialLimit = 12;
+                        @endphp
+
+                        <!-- Search Bar & Price/Popularity Filters -->
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2 mb-3">
+                            <div class="input-group input-group-sm" style="max-width: 320px;">
+                                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass text-pink"></i></span>
+                                <input type="text" id="itemSearchInput" class="form-control"
+                                    placeholder="Cari item (cth: Diamond, Weekly)..." autocomplete="off">
+                                <button type="button" id="clearItemSearch" class="btn btn-outline-secondary d-none"
+                                    onclick="clearItemSearch()" title="Hapus pencarian">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <div class="cyber-category-pills flex-wrap" id="itemFilterButtons">
+                                <button type="button" class="cyber-pill-btn item-sort-btn active py-1 px-3" data-sort="default"
+                                    onclick="setItemSort(this, 'default')">
+                                    <i class="fa-solid fa-border-all"></i> Semua
+                                </button>
+                                <button type="button" class="cyber-pill-btn item-sort-btn py-1 px-3" data-sort="termurah"
+                                    onclick="setItemSort(this, 'termurah')">
+                                    <i class="fa-solid fa-arrow-down-short-wide"></i> Termurah
+                                </button>
+                                <button type="button" class="cyber-pill-btn item-sort-btn py-1 px-3" data-sort="termahal"
+                                    onclick="setItemSort(this, 'termahal')">
+                                    <i class="fa-solid fa-arrow-up-wide-short"></i> Termahal
+                                </button>
+                                <button type="button" class="cyber-pill-btn item-sort-btn py-1 px-3" data-sort="terlaris"
+                                    onclick="setItemSort(this, 'terlaris')">
+                                    <i class="fa-solid fa-fire"></i> Terlaris
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 g-md-3" id="itemGrid">
+                            @foreach ($itemList as $product)
                                 @php
                                     if (isReseller()) {
                                         $price = $product->price - ($product->price - $product->price * 0.05);
@@ -123,8 +164,13 @@
                                         $price = $product->price;
                                         $reseller = '';
                                     }
+                                    $soldCount = (int) ($product->orders_count ?? 0);
                                 @endphp
-                                <div class="col-md-4 col-6">
+                                <div class="col-md-4 col-6 order-item-card {{ $loop->index >= $initialLimit ? 'd-none' : '' }}"
+                                    data-default-order="{{ $loop->index }}"
+                                    data-price="{{ $price }}"
+                                    data-sold="{{ $soldCount }}"
+                                    data-name="{{ strtolower($product->item . ' ' . $product->name) }}">
                                     <input type="radio" class="btn-check" name="item" data-price="{{ $price }}"
                                         data-pid="{{ $product->id }}" data-item="{{ $product->provider_item }}"
                                         data-product="{{ $product->service->name }} - {{ $product->item }}"
@@ -134,12 +180,34 @@
                                             <span>{{ $product->item }}</span>
                                             <i class="fa-solid fa-gem"></i>
                                         </div>
-                                        <div class="nominal-price">
-                                            {!! $reseller !!}{{ rupiah($price) }}
+                                        <div class="nominal-price d-flex align-items-center justify-content-between gap-1 flex-wrap">
+                                            <span>{!! $reseller !!}{{ rupiah($price) }}</span>
+                                            @if ($soldCount > 0)
+                                                <small class="text-muted fw-normal" style="font-size: 0.68rem;">
+                                                    {{ $soldCount }} terjual
+                                                </small>
+                                            @endif
                                         </div>
                                     </label>
                                 </div>
                             @endforeach
+                        </div>
+
+                        <div id="itemEmptyState" class="text-center py-4 d-none">
+                            <i class="fa-solid fa-box-open text-pink fs-3 mb-2 d-block"></i>
+                            <p class="text-muted small mb-0">Item yang Anda cari tidak ditemukan.</p>
+                        </div>
+
+                        <div id="loadMoreWrap" class="text-center mt-3 {{ count($itemList) <= $initialLimit ? 'd-none' : '' }}">
+                            <button type="button" id="loadMoreItemsBtn" class="btn btn-outline-danger rounded-pill px-4 py-2 btn-sm fw-semibold"
+                                onclick="loadMoreItems()">
+                                <i class="fa-solid fa-angles-down text-pink me-1"></i>
+                                Muat Lebih Banyak
+                                <span id="loadMoreRemaining" class="badge rounded-pill ms-1"
+                                    style="background: rgba(255,42,133,0.2); color: #ff7ab8;">
+                                    +{{ max(0, count($itemList) - $initialLimit) }}
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -160,7 +228,7 @@
                             <div class="col-12">
                                 <div class="text-center py-4 rounded-3" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255, 42, 133, 0.3);">
                                     <i class="fa-solid fa-hand-pointer text-pink fs-4 mb-2 d-block"></i>
-                                    <span class="text-muted small">Silakan pilih <b>Nominal Layanan</b> terlebih dahulu untuk menampilkan harga & metode pembayaran.</span>
+                                    <span class="text-muted small">Silakan pilih <b>Item</b> terlebih dahulu untuk menampilkan harga & metode pembayaran.</span>
                                 </div>
                             </div>
                         </div>
@@ -246,7 +314,102 @@
             if (localStorage.getItem('phone')) {
                 $('#phone').val(localStorage.getItem('phone'));
             }
+
+            $('#itemSearchInput').on('input', function() {
+                filterItemsBySearch($(this).val());
+            });
+            renderItems();
         });
+
+        var itemPageSize = 12;
+        var itemVisibleLimit = itemPageSize;
+        var itemCurrentSort = 'default';
+        var itemCurrentSearch = '';
+
+        function setItemSort(btn, sortType) {
+            $('.item-sort-btn').removeClass('active');
+            $(btn).addClass('active');
+            itemCurrentSort = sortType;
+            itemVisibleLimit = itemPageSize;
+            renderItems();
+        }
+
+        function filterItemsBySearch(query) {
+            itemCurrentSearch = (query || '').trim().toLowerCase();
+            $('#clearItemSearch').toggleClass('d-none', itemCurrentSearch.length === 0);
+            itemVisibleLimit = itemPageSize;
+            renderItems();
+        }
+
+        function clearItemSearch() {
+            $('#itemSearchInput').val('');
+            filterItemsBySearch('');
+        }
+
+        function loadMoreItems() {
+            itemVisibleLimit += itemPageSize;
+            renderItems();
+        }
+
+        function renderItems() {
+            var grid = document.getElementById('itemGrid');
+            if (!grid) return;
+
+            var cards = Array.prototype.slice.call(grid.querySelectorAll('.order-item-card'));
+            cards.sort(function(a, b) {
+                var aPrice = parseFloat(a.getAttribute('data-price')) || 0;
+                var bPrice = parseFloat(b.getAttribute('data-price')) || 0;
+                var aSold = parseInt(a.getAttribute('data-sold'), 10) || 0;
+                var bSold = parseInt(b.getAttribute('data-sold'), 10) || 0;
+                var aDef = parseInt(a.getAttribute('data-default-order'), 10) || 0;
+                var bDef = parseInt(b.getAttribute('data-default-order'), 10) || 0;
+
+                if (itemCurrentSort === 'termurah') {
+                    return aPrice - bPrice || aDef - bDef;
+                }
+                if (itemCurrentSort === 'termahal') {
+                    return bPrice - aPrice || aDef - bDef;
+                }
+                if (itemCurrentSort === 'terlaris') {
+                    return bSold - aSold || aPrice - bPrice;
+                }
+                return aDef - bDef;
+            });
+
+            var frag = document.createDocumentFragment();
+            cards.forEach(function(card) {
+                frag.appendChild(card);
+            });
+            grid.appendChild(frag);
+
+            var matchedCount = 0;
+            var shownCount = 0;
+            cards.forEach(function(card) {
+                var name = card.getAttribute('data-name') || '';
+                var matches = !itemCurrentSearch || name.indexOf(itemCurrentSearch) !== -1;
+                if (matches) {
+                    matchedCount++;
+                    if (matchedCount <= itemVisibleLimit) {
+                        card.classList.remove('d-none');
+                        shownCount++;
+                    } else {
+                        card.classList.add('d-none');
+                    }
+                } else {
+                    card.classList.add('d-none');
+                }
+            });
+
+            $('#itemEmptyState').toggleClass('d-none', matchedCount > 0);
+
+            var remaining = matchedCount - shownCount;
+            if (remaining > 0) {
+                $('#loadMoreRemaining').text('+' + remaining);
+                $('#loadMoreWrap').removeClass('d-none');
+            } else {
+                $('#loadMoreWrap').addClass('d-none');
+            }
+        }
 
         function autokecil(dt) {
             return dt.value.toLowerCase();

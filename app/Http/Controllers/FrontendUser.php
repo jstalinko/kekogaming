@@ -70,8 +70,13 @@ class FrontendUser extends Controller
     public function orderView(Request $request)
     {
         $data['params'] = $request;
-        $data['service'] = Services::where('slug',$request->slug)->first();
-        return view('order',$data);
+        $data['service'] = Services::where('slug', $request->slug)->firstOrFail();
+        $data['products'] = Products::with('service')
+            ->withCount('orders')
+            ->where('service_id', $data['service']->id)
+            ->orderBy('price', 'asc')
+            ->get();
+        return view('order', $data);
     }
 
     public function paymentView(Request $request)
