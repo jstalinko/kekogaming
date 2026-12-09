@@ -53,7 +53,30 @@
                                 </span>
                             </td>
                             <td class="small text-light">
-                                <code>{{ implode(', ', json_decode($ser->form_fields, true)) }}</code>
+                                @php
+                                    $decodedFields = json_decode($ser->form_fields, true);
+                                    $fieldsText = is_array($decodedFields)
+                                        ? collect($decodedFields)->flatten()->filter(fn ($v) => $v !== null && $v !== '')->implode(', ')
+                                        : (string) ($ser->form_fields ?? '');
+                                    $isLongFields = \Illuminate\Support\Str::length($fieldsText) > 45;
+                                @endphp
+                                <div class="form-fields-cell" style="max-width: 260px; white-space: normal; overflow-wrap: anywhere; word-break: break-word;">
+                                    @if ($isLongFields)
+                                        <code class="d-inline-block text-break" style="white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 100%;">
+                                            <span class="fields-short">{{ \Illuminate\Support\Str::limit($fieldsText, 45) }}</span>
+                                            <span class="fields-full d-none">{{ $fieldsText }}</span>
+                                        </code>
+                                        <button type="button"
+                                            class="btn btn-link btn-sm p-0 ms-1 text-pink-light text-decoration-none fw-semibold"
+                                            style="font-size: 0.74rem;"
+                                            aria-expanded="false"
+                                            onclick="toggleFormFields(this)">
+                                            View more
+                                        </button>
+                                    @else
+                                        <code class="d-inline-block text-break" style="white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 100%;">{{ $fieldsText }}</code>
+                                    @endif
+                                </div>
                             </td>
                             <td class="small text-muted">{{ $ser->created_at }}</td>
                             <td>
@@ -72,4 +95,29 @@
             </table>
         </div>
     </div>
+@endsection
+
+@section('js')
+    <script>
+        function toggleFormFields(btn) {
+            var cell = btn.closest('.form-fields-cell');
+            if (!cell) return;
+            var shortEl = cell.querySelector('.fields-short');
+            var fullEl = cell.querySelector('.fields-full');
+            if (!shortEl || !fullEl) return;
+
+            var isExpanded = !fullEl.classList.contains('d-none');
+            if (isExpanded) {
+                fullEl.classList.add('d-none');
+                shortEl.classList.remove('d-none');
+                btn.setAttribute('aria-expanded', 'false');
+                btn.textContent = 'View more';
+            } else {
+                shortEl.classList.add('d-none');
+                fullEl.classList.remove('d-none');
+                btn.setAttribute('aria-expanded', 'true');
+                btn.textContent = 'View less';
+            }
+        }
+    </script>
 @endsection
