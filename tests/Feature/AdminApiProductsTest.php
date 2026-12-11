@@ -122,10 +122,10 @@ class AdminApiProductsTest extends TestCase
         $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
         $lines = array_values(array_filter(preg_split('/\r\n|\n|\r/', trim($content))));
 
-        $this->assertCount(3, $lines);
+        $this->assertCount(2, $lines);
         $this->assertSame('product_code,product_name,product_item,cost_price,price,reseller_price,status', $lines[0]);
         $this->assertSame(['ML5', 'Mobile Legends A', '5 Diamonds (5 + 0 Bonus)', '1400', '1540', '1463', 'available'], str_getcsv($lines[1]));
-        $this->assertSame(['FF10', 'Free Fire', '10 Diamonds, Promo', '1800', '2000', '1900', 'empty'], str_getcsv($lines[2]));
+        $this->assertStringNotContainsString('FF10', $content);
     }
 
     public function test_admin_can_export_api_products_to_excel_xlsx()
@@ -156,7 +156,7 @@ class AdminApiProductsTest extends TestCase
         $this->assertNotFalse($xml);
 
         $rows = $xml->sheetData->row;
-        $this->assertCount(3, $rows);
+        $this->assertCount(2, $rows);
 
         $headerValues = [];
         foreach ($rows[0]->c as $cell) {
@@ -182,6 +182,13 @@ class AdminApiProductsTest extends TestCase
         ]);
 
         $response->assertStatus(422);
+
+        $onlyEmptyStatusResponse = $this->actingAs($this->adminUser())->postJson('/adminpanel/products/api/export', [
+            'format' => 'csv',
+            'rows' => json_encode([$this->sampleRows()[1]]),
+        ]);
+
+        $onlyEmptyStatusResponse->assertStatus(422);
     }
 
     public function test_admin_can_export_filtered_api_products_with_filter_slug_in_filename()
@@ -293,7 +300,7 @@ class AdminApiProductsTest extends TestCase
             $provider->save();
         }
 
-        // Export .xlsx and import with only_available unchecked
+        // Export .xlsx (only available rows) and import with only_available unchecked
         $exportResponse = $this->actingAs($admin)->post('/adminpanel/products/api/export', [
             'format' => 'xlsx',
             'category' => 'prepaid',
@@ -318,15 +325,47 @@ class AdminApiProductsTest extends TestCase
             ]);
 
             $resXlsx->assertRedirect('/adminpanel/products');
-            $resXlsx->assertSessionHas('success', '2 Product created successfully.');
+            $resXlsx->assertSessionHas('success', '1 Product created successfully.');
 
             $this->assertDatabaseHas('products', [
                 'service_id' => $service->id,
+                'provider_item' => 'ML5',
+                'price' => 1540,
+            ]);
+            $this->assertDatabaseMissing('products', [
+                'service_id' => $service->id,
                 'provider_item' => 'FF10',
-                'price' => 2000,
             ]);
         } finally {
             @unlink($tmpXlsx);
+        }
+
+        // Also test CSV upload with both available and empty rows when only_available is unchecked
+        $csvAllContent = "\xEF\xBB\xBFproduct_code,product_name,product_item,cost_price,price,reseller_price,status\n"
+            . "PLN20,PLN,\"Token 20.000\",20100,21000,19950,available\n"
+            . "PLN50,PLN,\"Token 50.000\",50100,51500,49900,empty\n";
+        $tmpCsvAll = tempnam(sys_get_temp_dir(), 'bulk_csv_all_') . '.csv';
+        file_put_contents($tmpCsvAll, $csvAllContent);
+
+        try {
+            $uploadedCsvAll = new UploadedFile($tmpCsvAll, 'products-all.csv', 'text/csv', null, true);
+
+            $resCsvAll = $this->actingAs($admin)->post('/adminpanel/products/bulk', [
+                'service_id' => $service->id,
+                'provider_id' => $provider->id,
+                'import_file' => $uploadedCsvAll,
+            ]);
+
+            $resCsvAll->assertRedirect('/adminpanel/products');
+            $resCsvAll->assertSessionHas('success', '2 Product created successfully.');
+
+            $this->assertDatabaseHas('products', [
+                'service_id' => $service->id,
+                'provider_item' => 'PLN50',
+                'price' => 51500,
+            ]);
+        } finally {
+            @unlink($tmpCsvAll);
         }
 
         // Also test CSV upload exported from Get API Product

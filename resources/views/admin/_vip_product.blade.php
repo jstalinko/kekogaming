@@ -74,10 +74,10 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-info px-3" onclick="exportApiProducts('csv')" disabled>
+                <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-info px-3" onclick="exportApiProducts('csv')" title="Hanya export produk berstatus available" disabled>
                     <i class="fa-solid fa-file-csv me-1"></i> Export CSV <span id="exportCsvCount" class="badge bg-info text-dark ms-1 d-none">0</span>
                 </button>
-                <button type="button" id="btnExportExcel" class="btn btn-sm btn-success px-3" onclick="exportApiProducts('xlsx')" disabled>
+                <button type="button" id="btnExportExcel" class="btn btn-sm btn-success px-3" onclick="exportApiProducts('xlsx')" title="Hanya export produk berstatus available" disabled>
                     <i class="fa-solid fa-file-excel me-1"></i> Export Excel <span id="exportExcelCount" class="badge bg-light text-dark ms-1 d-none">0</span>
                 </button>
             </div>
@@ -360,6 +360,12 @@
             return getBaseFilteredProducts().map(toExportRow);
         }
 
+        function getAvailableExportProducts() {
+            return getFilteredProducts().filter(function(row) {
+                return String(row.status || '').trim().toLowerCase() === 'available';
+            });
+        }
+
         function hasActiveFilters() {
             var selectedName = ($('#product_name_filter').val() || '').trim();
             var nameSearch = ($('#product_name_search').val() || '').trim();
@@ -421,14 +427,14 @@
                 }
             });
 
-            var hasExportable = filteredCount > 0;
+            var hasExportable = availableCount > 0;
             $('#btnExportCsv').prop('disabled', !hasExportable);
             $('#btnExportExcel').prop('disabled', !hasExportable);
             $('#btnResetFilter').prop('disabled', totalCount === 0 || !hasActiveFilters());
 
             if (totalCount > 0) {
-                $('#exportCsvCount').text(filteredCount).removeClass('d-none');
-                $('#exportExcelCount').text(filteredCount).removeClass('d-none');
+                $('#exportCsvCount').text(availableCount).removeClass('d-none');
+                $('#exportExcelCount').text(availableCount).removeClass('d-none');
             } else {
                 $('#exportCsvCount').text('0').addClass('d-none');
                 $('#exportExcelCount').text('0').addClass('d-none');
@@ -663,12 +669,12 @@
         }
 
         function exportApiProducts(format) {
-            var rows = getFilteredProducts();
+            var rows = getAvailableExportProducts();
             if (rows.length === 0) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Data Kosong',
-                    text: 'Tidak ada data produk untuk diexport sesuai filter yang diterapkan.',
+                    text: 'Tidak ada data produk berstatus available untuk diexport sesuai filter yang diterapkan.',
                     background: '#13131d',
                     color: '#fff',
                     confirmButtonColor: '#ff2a85'

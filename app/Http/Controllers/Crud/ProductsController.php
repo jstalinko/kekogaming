@@ -515,6 +515,10 @@ class ProductsController extends Controller
             if (!is_array($row)) {
                 continue;
             }
+            $status = trim((string) ($row['status'] ?? ''));
+            if (strtolower($status) !== 'available') {
+                continue;
+            }
             $normalizedRows[] = [
                 'product_code' => (string) ($row['product_code'] ?? ''),
                 'product_name' => (string) ($row['product_name'] ?? ''),
@@ -522,12 +526,15 @@ class ProductsController extends Controller
                 'cost_price' => (int) round((float) ($row['cost_price'] ?? 0)),
                 'price' => (int) round((float) ($row['price'] ?? 0)),
                 'reseller_price' => (int) round((float) ($row['reseller_price'] ?? 0)),
-                'status' => (string) ($row['status'] ?? ''),
+                'status' => $status,
             ];
         }
 
         if (count($normalizedRows) === 0) {
-            return redirect()->back()->with('error', 'Data produk tidak valid untuk diexport.');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Tidak ada data produk berstatus available untuk diexport.'], 422);
+            }
+            return redirect()->back()->with('error', 'Tidak ada data produk berstatus available untuk diexport.');
         }
 
         $categorySlug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', (string) $request->input('category', 'all'));
