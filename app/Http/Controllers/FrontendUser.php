@@ -7,7 +7,9 @@ use App\Models\Posts;
 use App\Models\Products;
 use App\Models\Services;
 use App\Services\ReferralService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FrontendUser extends Controller
 {
@@ -82,6 +84,93 @@ class FrontendUser extends Controller
         $data['products'] = $productsQuery->orderBy('id', 'desc')->get();
         $data['services'] = Services::active()->orderBy('id', 'desc')->get();
         return view('daftar-harga', $data);
+    }
+
+    public function leaderboardView(Request $request)
+    {
+        $allowedPeriods = ['all', 'month', 'week', 'today'];
+        $period = strtolower(trim((string) $request->query('period', 'all')));
+        if (!in_array($period, $allowedPeriods, true)) {
+            $period = 'all';
+        }
+
+        $startDate = null;
+        if ($period === 'today') {
+            $startDate = Carbon::today();
+        } elseif ($period === 'week') {
+            $startDate = Carbon::now()->startOfWeek();
+        } elseif ($period === 'month') {
+            $startDate = Carbon::now()->startOfMonth();
+        }
+
+        $baseQuery = DB::table('orders')
+            ->join('users', 'orders.user_id', '=', 'users.id')
+            ->where('orders.user_id', '>', 0)
+            ->where('orders.status', 'completed')
+            ->where('orders.order_status', '!=', 'cancelled')
+            ->where('users.level', '!=', 'banned');
+
+        if ($startDate !== null) {
+            $baseQuery->where('orders.created_at', '>=', $startDate);
+        }
+
+        $spenders = (clone $baseQuery)
+            ->select(
+                'users.id',
+                'users.name',
+                'users.level',
+                DB::raw('SUM(orders.total) as total_spend'),
+                DB::raw('COUNT(orders.id) as total_orders'),
+                DB::raw('MAX(orders.created_at) as last_order_at')
+            )
+            ->groupBy('users.id', 'users.name', 'users.level')
+            ->orderByDesc('total_spend')
+            ->orderByDesc('total_orders')
+            ->orderBy('users.id', 'asc')
+            ->limit(20)
+            ->get();
+
+        $userSummary = null;
+        if (auth()->check() && auth()->user()->level !== 'banned') {
+            $allRanked = (clone $baseQuery)
+                ->select(
+                    'users.id',
+                    DB::raw('SUM(orders.total) as total_spend'),
+                    DB::raw('COUNT(orders.id) as total_orders')
+                )
+                ->groupBy('users.id')
+                ->orderByDesc('total_spend')
+                ->orderByDesc('total_orders')
+                ->orderBy('users.id', 'asc')
+                ->get();
+
+            $authId = (int) auth()->id();
+            $foundRank = null;
+            $foundSpend = 0;
+            $foundOrders = 0;
+
+            foreach ($allRanked as $idx => $row) {
+                if ((int) $row->id === $authId) {
+                    $foundRank = $idx + 1;
+                    $foundSpend = (int) $row->total_spend;
+                    $foundOrders = (int) $row->total_orders;
+                    break;
+                }
+            }
+
+            $userSummary = [
+                'rank' => $foundRank,
+                'total_spend' => $foundSpend,
+                'total_orders' => $foundOrders,
+            ];
+        }
+
+        return view('leaderboard', [
+            'spenders' => $spenders,
+            'topThree' => $spenders->take(3),
+            'period' => $period,
+            'userSummary' => $userSummary,
+        ]);
     }
 
     public function orderView(Request $request)

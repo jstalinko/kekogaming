@@ -41,6 +41,7 @@ Route::post('/referral/withdraw', [ReferralController::class, 'userWithdraw'])->
 Route::get('/ref/{code}', [ReferralController::class, 'capture'])->name('referral.capture');
 Route::get('/cek-pesanan', [FrontendUser::class, 'cekPesananView']);
 Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
+Route::get('/leaderboard', [FrontendUser::class, 'leaderboardView'])->name('leaderboard');
 Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
 Route::get('/api/payment/channels', [TriPayController::class, 'channels']);
 Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction'])->middleware('throttle:20,1');

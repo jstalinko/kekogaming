@@ -13,6 +13,8 @@
             <title>{{ \App\Models\Services::where('slug', Request::segment(2))->first()?->name }} | {{ $webSetting->web_title }}</title>
         @elseif (Request::is('p/*'))
             <title>{{ \App\Models\Posts::where('slug', Request::segment(2))->first()?->title ?? 'Halaman' }} | {{ $webSetting->web_title }}</title>
+        @elseif (Request::is('leaderboard*'))
+            <title>Leaderboard | {{ $webSetting->web_title }}</title>
         @else
             <title>{{ $webSetting->web_title }}</title>
         @endif
@@ -99,6 +101,11 @@
                     <li class="nav-item">
                         <a href="{{ url('/daftar-harga') }}" class="nav-link navx {{ Request::is('daftar-harga*') ? 'active' : '' }}">
                             <i class="fa-solid fa-tags"></i> Daftar Harga
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ url('/leaderboard') }}" class="nav-link navx {{ Request::is('leaderboard*') ? 'active' : '' }}">
+                            <i class="fa-solid fa-trophy"></i> Leaderboard
                         </a>
                     </li>
                     @if ($hasStreamingServices)
@@ -189,6 +196,12 @@
                 <a class="nav-link {{ Request::is('daftar-harga*') ? 'active' : '' }}" href="{{ url('/daftar-harga') }}">
                     <i class="fa-solid fa-tags"></i>
                     <span>Harga</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ Request::is('leaderboard*') ? 'active' : '' }}" href="{{ url('/leaderboard') }}">
+                    <i class="fa-solid fa-trophy"></i>
+                    <span>Top</span>
                 </a>
             </li>
             <li class="nav-item">

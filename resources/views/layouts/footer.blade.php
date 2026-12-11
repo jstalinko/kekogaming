@@ -42,6 +42,7 @@
                         <li><a href="{{ url('/') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Beranda</a></li>
                         <li><a href="{{ url('/cek-pesanan') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Cek Pesanan</a></li>
                         <li><a href="{{ url('/daftar-harga') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Daftar Harga</a></li>
+                        <li><a href="{{ url('/leaderboard') }}" class="cyber-footer-link"><i class="fa-solid fa-chevron-right fa-2xs text-pink"></i> Leaderboard</a></li>
                     </ul>
                 </div>
 
@@ -197,7 +198,7 @@
         </script>
     @endif
 
-    @if (!in_array(Route::currentRouteName(), ['payment', 'category']))
+    @if (!in_array(Route::currentRouteName(), ['payment', 'category', 'leaderboard']))
         <script>
             $(document).ready(function() {
                 $('.table').DataTable({

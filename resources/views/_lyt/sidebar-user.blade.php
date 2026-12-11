@@ -21,6 +21,12 @@
                     </a>
                 </li>
                 <li class="sidebar-item">
+                    <a class="sidebar-link waves-effect waves-dark" href="/leaderboard" aria-expanded="false">
+                        <i class="fa-solid fa-trophy" aria-hidden="true"></i>
+                        <span class="hide-menu">Leaderboard</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
                     <a class="sidebar-link waves-effect has-arrow waves-dark" href="javascript:void(0)" aria-expanded="false">
                         <i class="fa-solid fa-wallet" aria-hidden="true"></i>
                         <span class="hide-menu">Saldo</span>
