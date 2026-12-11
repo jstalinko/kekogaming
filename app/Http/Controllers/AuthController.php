@@ -13,17 +13,25 @@ class AuthController extends Controller
     {
         $credentials = $request->only('email', 'password');
         if (Auth::attempt($credentials)) {
-            // Authentication passed...
-            if(Auth::user()->level == 'admin'){
+            $level = Auth::user()->level;
+            if ($level === 'admin') {
+                $request->session()->regenerate();
                 return redirect()->intended('adminpanel/home');
-            }elseif(Auth::user()->level == 'user' || Auth::user()->level == 'resellelr'){
+            } elseif ($level === 'user' || $level === 'reseller') {
+                $request->session()->regenerate();
                 return redirect()->intended('dashboard');
-            }elseif(Auth::user()->level == 'banned'){
+            } elseif ($level === 'banned') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
                 return redirect()->back()->with('error', 'Your Account Has Been Banned');
-            }else{
+            } else {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
                 return redirect()->back()->with('error', 'Invalid Credentials');
             }
-        }else{
+        } else {
             return redirect()->back()->with('error', 'Invalid Credentials');
         }
     }
@@ -35,7 +43,7 @@ class AuthController extends Controller
             'email' => 'required|email|unique:users',
             'password' => 'required|min:6',
             're_password' => 'required|same:password',
-            'phone' => 'required',
+            'phone' => 'required|unique:users,phone',
         ]);
 
         $user = User::create([

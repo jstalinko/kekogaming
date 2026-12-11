@@ -17,10 +17,14 @@ class Admin
      */
     public function handle(Request $request, Closure $next)
     {
-        if(Auth::user()->level == 'admin'){
-                 return $next($request);
-        }else{
-            return redirect('/?wtf');
+        if (Auth::check() && Auth::user()->level === 'admin') {
+            return $next($request);
         }
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        return redirect('/?wtf');
     }
 }

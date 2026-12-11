@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Orders;
 use App\Models\Products;
+use App\Models\Services;
 use Illuminate\Http\Request;
 
 class VipaymentController extends Controller
@@ -68,24 +69,22 @@ class VipaymentController extends Controller
      */
     public function prepaidCheck($trx_id, $limit = null)
     {
-        if ($limit = null) {
-            $append = '';
+        $formParams = [
+            'key' => $this->API_KEY,
+            'sign' => $this->sign(),
+            'type' => 'status',
+            'trx_id' => $trx_id,
+        ];
+        if ($limit === null) {
+            // No limit parameter
         } else {
-            $append = [
-                'limit' => $limit
-            ];
+            $formParams['limit'] = $limit;
         }
         $endPoint = 'prepaid';
         $url = $this->VIP_URL . $endPoint;
         $http = new \GuzzleHttp\Client;
         $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'status',
-                'trx_id' => $trx_id,
-                $append
-            ]
+            'form_params' => $formParams,
         ]);
         $data = json_decode($response->getBody()->getContents(), true);
         return response()->json($data, 200, [], JSON_PRETTY_PRINT);
@@ -212,24 +211,22 @@ class VipaymentController extends Controller
      */
     public function postpaidCheck($trx_id, $limit = null)
     {
-        if ($limit = null) {
-            $append = '';
+        $formParams = [
+            'key' => $this->API_KEY,
+            'sign' => $this->sign(),
+            'type' => 'status',
+            'trx_id' => $trx_id,
+        ];
+        if ($limit === null) {
+            // No limit parameter
         } else {
-            $append = [
-                'limit' => $limit
-            ];
+            $formParams['limit'] = $limit;
         }
         $endPoint = 'postpaid';
         $url = $this->VIP_URL . $endPoint;
         $http = new \GuzzleHttp\Client;
         $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'status',
-                'trx_id' => $trx_id,
-                $append
-            ]
+            'form_params' => $formParams,
         ]);
         $data = json_decode($response->getBody()->getContents(), true);
         return response()->json($data, 200, [], JSON_PRETTY_PRINT);
@@ -251,24 +248,47 @@ class VipaymentController extends Controller
      */
     public function gameValidate(Request $request)
     {
-        $code = $request->code;
-        $target = $request->target;
-        $addtional_target = $request->additional_target;
+        $code = trim((string) $request->input('code', ''));
+        $target = trim((string) $request->input('target', ''));
+        $additionalTarget = trim((string) $request->input('additional_target', $request->input('target2', '')));
+
+        if ($code === '' || strlen($code) > 100 || $target === '' || strlen($target) > 100 || strlen($additionalTarget) > 100) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Parameter code dan target tidak valid.',
+            ], 422);
+        }
+
         $endPoint = 'game-feature';
         $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'get-nickname',
-                'code' => $code,
-                'target' => $target,
-                'additional_target' => $addtional_target
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+
+        try {
+            $http = new \GuzzleHttp\Client(['timeout' => 15]);
+            $response = $http->post($url, [
+                'form_params' => [
+                    'key' => $this->API_KEY,
+                    'sign' => $this->sign(),
+                    'type' => 'get-nickname',
+                    'code' => $code,
+                    'target' => $target,
+                    'additional_target' => $additionalTarget,
+                ],
+            ]);
+            $data = json_decode($response->getBody()->getContents(), true);
+            if (!is_array($data)) {
+                return response()->json([
+                    'result' => false,
+                    'message' => 'Respon provider tidak valid.',
+                ], 502);
+            }
+
+            return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Gagal memvalidasi akun game.',
+            ], 502);
+        }
     }
 
     /**
@@ -303,44 +323,102 @@ class VipaymentController extends Controller
 
     public function gameCheck(Request $request)
     {
-        $trx_id = $request->trxid;
-        $limit = $request->limit;
-    
-    
+        $trx_id = trim((string) $request->input('trxid', ''));
+        $invoice = trim((string) $request->input('invoice', ''));
+
+        if ($trx_id === '' || $invoice === '') {
+            return response()->json([
+                'result' => false,
+                'message' => 'Parameter trxid dan invoice wajib diisi.',
+            ], 422);
+        }
+
+        $order = Orders::where('trxid', $trx_id)->where('invoice', $invoice)->first();
+        if (!$order) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Pesanan tidak ditemukan.',
+            ], 404);
+        }
+
+        if ((int) $order->user_id > 0) {
+            if (!auth()->check() || ((int) auth()->id() !== (int) $order->user_id && auth()->user()->level !== 'admin')) {
+                return response()->json([
+                    'result' => false,
+                    'message' => 'Akses ditolak.',
+                ], 403);
+            }
+        }
+
         $endPoint = 'game-feature';
         $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'status',
-                'trxid' => $trx_id,
-                'limit' => $limit
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        $data['trxxx'] = $trx_id;
-        if($data['result'])
-        {
 
-		//dd($data['data']['0']['status']);
-            if($data['data'][0]['status'] === 'success')
-            {
-               
-
-                $or = Orders::where('trxid', $trx_id)->first();
-                $or->order_status = 'completed';
-                $or->note = $data['data'][0]['message'];
-                $or->save();
-            }else{
-		$or = Orders::where('trxid',$trx_id)->first();
-		$or->order_status = 'processing';
-		$or->note = $data['data'][0]['message'];
-		$or->save();
-		}
+        try {
+            $http = new \GuzzleHttp\Client(['timeout' => 15]);
+            $response = $http->post($url, [
+                'form_params' => [
+                    'key' => $this->API_KEY,
+                    'sign' => $this->sign(),
+                    'type' => 'status',
+                    'trxid' => $order->trxid,
+                    'limit' => 1,
+                ],
+            ]);
+            $data = json_decode($response->getBody()->getContents(), true);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Gagal memeriksa status transaksi.',
+            ], 502);
         }
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+
+        if (!is_array($data) || empty($data['result']) || empty($data['data'][0]) || !is_array($data['data'][0])) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Status transaksi tidak tersedia.',
+            ], 200);
+        }
+
+        $row = $data['data'][0];
+        if ((string) ($row['trxid'] ?? '') !== (string) $order->trxid) {
+            return response()->json([
+                'result' => false,
+                'message' => 'Data transaksi tidak cocok.',
+            ], 200);
+        }
+
+        $providerStatus = strtolower(trim((string) ($row['status'] ?? '')));
+        $providerMessage = isset($row['message']) ? (string) $row['message'] : '';
+
+        if ($providerStatus === 'success') {
+            $order->order_status = 'completed';
+            if ($providerMessage !== '') {
+                $order->note = $providerMessage;
+            }
+            $order->save();
+        } elseif (in_array($providerStatus, ['error', 'failed'], true)) {
+            $order->order_status = 'cancelled';
+            if ($providerMessage !== '') {
+                $order->note = $providerMessage;
+            }
+            $order->save();
+        } else {
+            $order->order_status = 'processing';
+            if ($providerMessage !== '') {
+                $order->note = $providerMessage;
+            }
+            $order->save();
+        }
+
+        return response()->json([
+            'result' => true,
+            'data' => [
+                'trxid' => $order->trxid,
+                'status' => $providerStatus,
+                'order_status' => $order->order_status,
+                'message' => $providerMessage,
+            ],
+        ], 200, [], JSON_PRETTY_PRINT);
     }
 
     /**
@@ -356,39 +434,60 @@ class VipaymentController extends Controller
 
     public function refreshGameAll(Request $request)
     {
-        $filterType = $request->filter_type;
-        $filterValue  = $request->filter_value;
+        $serviceId = $request->input('service_id');
+        $service = $serviceId ? Services::find($serviceId) : null;
+        if (!$service) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Service tidak ditemukan.',
+            ], 422);
+        }
+
+        $rawPercent = $request->input('percent');
+        if ($rawPercent === null || $rawPercent === '' || !is_numeric($rawPercent) || (float) $rawPercent < 0 || (float) $rawPercent > 500) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Margin persentase harus berupa angka antara 0 sampai 500.',
+            ], 422);
+        }
+
+        $percent = (float) $rawPercent;
+        $filterType = trim((string) $request->input('filter_type', ''));
+        $filterValue = trim((string) $request->input('filter_value', ''));
         $endPoint = 'game-feature';
         $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'services',
-                'filter_type' => $filterType,
-                'filter_value' => $filterValue
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        $datadb = Products::where('service_id' , $request->service_id)->get();
-        if($data['result'] == true)
-        {
-            $dihapus=0;
-            $diupdate=0;
-            $ditambah=0;
-            foreach($data['data'] as $d1)
-            {
-                $check = Products::where('service_id' , $request->service_id)->where('provider_item' , $d1['code']);
-                if($check->count() > 0 )
-                {
-                    if($d1['status'] == 'empty')
-                    {
+
+        try {
+            $http = new \GuzzleHttp\Client(['timeout' => 60]);
+            $response = $http->post($url, [
+                'form_params' => [
+                    'key' => $this->API_KEY,
+                    'sign' => $this->sign(),
+                    'type' => 'services',
+                    'filter_type' => $filterType,
+                    'filter_value' => $filterValue,
+                ],
+            ]);
+            $data = json_decode($response->getBody()->getContents(), true);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghubungi VIPayment API.',
+            ], 502);
+        }
+
+        if (is_array($data) && !empty($data['result']) && is_array($data['data'] ?? null)) {
+            $dihapus = 0;
+            $diupdate = 0;
+            $ditambah = 0;
+            foreach ($data['data'] as $d1) {
+                $check = Products::where('service_id', $service->id)->where('provider_item', $d1['code']);
+                if ($check->count() > 0) {
+                    if ($d1['status'] == 'empty') {
                         $dihapus++;
                         $check->delete();
-                    }elseif($d1['status'] == 'available'){
+                    } elseif ($d1['status'] == 'available') {
                         $harga = (float) $d1['price']['special'];
-                        $percent = (float) $request->percent;
                         $hargaUpdate = (int) round($harga + ($harga * $percent / 100));
                         $diupdate++;
                         $up = $check->first();
@@ -397,16 +496,14 @@ class VipaymentController extends Controller
                         $up->reseller_price = (int) round($hargaUpdate - ($hargaUpdate * 0.05));
                         $up->save();
                     }
-                }else{
-                    if($d1['status'] == 'available')
-                    {
+                } else {
+                    if ($d1['status'] == 'available') {
                         $ditambah++;
                         $harga = (float) $d1['price']['special'];
-                        $percent = (float) $request->percent;
                         $hargaUpdate = (int) round($harga + ($harga * $percent / 100));
                         $new = new Products;
                         $new->provider_id = 1;
-                        $new->service_id = $request->service_id;
+                        $new->service_id = $service->id;
                         $new->provider_item = $d1['code'];
                         $new->cost_price = (int) round($harga);
                         $new->price = $hargaUpdate;
@@ -418,9 +515,16 @@ class VipaymentController extends Controller
                 }
             }
 
-            return response()->json(['success' => true , 'message' => 'Berhasil di refresh | '.$dihapus.' produk terhapus,  '. $diupdate .' produk di update , '. $ditambah. ' produk di tambah']);
+            return response()->json([
+                'success' => true,
+                'message' => 'Berhasil di refresh | ' . $dihapus . ' produk terhapus,  ' . $diupdate . ' produk di update , ' . $ditambah . ' produk di tambah',
+            ]);
         }
 
+        return response()->json([
+            'success' => false,
+            'message' => is_array($data) && !empty($data['message']) ? (string) $data['message'] : 'Gagal mengambil data produk dari provider.',
+        ], 502);
     }
 
     /**

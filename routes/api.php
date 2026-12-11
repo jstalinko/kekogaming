@@ -23,30 +23,16 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 
-Route::get('/profile' ,[VipaymentController::class , 'profile']);
-Route::get('/search' , [DashboardController::class , 'search']);
-Route::post('/cek-pesanan' , [DashboardController::class , 'cekPesanan']);
+Route::get('/search', [DashboardController::class, 'search']);
+Route::post('/cek-pesanan', [DashboardController::class, 'cekPesanan'])->middleware('throttle:30,1');
 Route::get('/referral/check', [ReferralController::class, 'checkCode']);
-Route::get('/orders' , [DashboardController::class , 'orders']);
-Route::get('/deposit-confirm' , [DashboardController::class , 'confirmDeposit']);
 
-Route::group(['prefix' => '/games'] , function(){
-    Route::get('/' , [VipaymentController::class , 'gameAll']);
-    Route::get('/check' , [VipaymentController::class , 'gameCheck']);
-    Route::get('/validate' , [VipaymentController::class , 'gameValidate']);
-});
-Route::group(['prefix' => '/services'] , function(){
-    Route::get('/game-streaming' , [VipaymentController::class , 'gameAll']);
-    Route::get('/prepaid' , [VipaymentController::class , 'prepaidAll']);
-    Route::get('/postpaid' , [VipaymentController::class , 'postpaidAll']);
-    Route::get('/sosmed', [VipaymentController::class , 'sosmedAll']);
-    Route::get('/refresh-game',[VipaymentController::class , 'refreshGameAll']);
+Route::group(['prefix' => '/games'], function () {
+    Route::get('/validate', [VipaymentController::class, 'gameValidate'])->middleware('throttle:30,1');
 });
 
-
-
-Route::group(['prefix' => '/payment'] , function(){
-    Route::get('/detail/{reference}' , [TriPayController::class , 'transactionDetail']);
-    Route::get('/check/{reference}' , [TriPayController::class , 'transactionCheck']);
-    Route::any('/callback',[TriPayController::class , 'callback']);
+Route::group(['prefix' => '/payment'], function () {
+    Route::get('/detail/{reference}', [TriPayController::class, 'transactionDetail']);
+    Route::get('/check/{reference}', [TriPayController::class, 'transactionCheck']);
+    Route::any('/callback', [TriPayController::class, 'callback']);
 });

@@ -31,27 +31,34 @@ class DashboardController extends Controller
 
     public function cekPesanan(Request $request)
     {
-        $data = \App\Models\Orders::where('invoice' , $request->invoice)->first();
-        if($data)
-        {
-            $data['success'] = true;
-            $data['invoice'] = $data->invoice;
-            $data['html'] = '<tr>
-                                <td>'.$data->created_at.'</td>
-                                <td>'.$data->invoice.'</td>
-                                <td>'.$data->phone.'</td>
-                                <td>'.rupiah($data->total).'</td>
-                                <td>'.badgeStatusBayar($data->status).' - '.badgeStatusOrder($data->order_status).'</td>
-                            </tr>';
-        }else{
-            $data['success'] = false;
-            $data['invoice'] = $request->invoice;
-            $data['html'] = '<tr>
-                                <td colspan="5" class="text-center">Data tidak ditemukan</td>
-                            </tr>';
+        $invoice = trim((string) $request->input('invoice', ''));
+        $order = $invoice !== '' ? Orders::where('invoice', $invoice)->first() : null;
+
+        if ($order) {
+            $censoredPhone = sensor((string) $order->phone);
+
+            return response()->json([
+                'success' => true,
+                'invoice' => $order->invoice,
+                'status' => $order->status,
+                'order_status' => $order->order_status,
+                'html' => '<tr>'
+                    . '<td>' . e((string) $order->created_at) . '</td>'
+                    . '<td>' . e($order->invoice) . '</td>'
+                    . '<td>' . e($censoredPhone) . '</td>'
+                    . '<td>' . e(rupiah($order->total)) . '</td>'
+                    . '<td>' . badgeStatusBayar($order->status) . ' - ' . badgeStatusOrder($order->order_status) . '</td>'
+                    . '</tr>',
+            ], 200, [], JSON_PRETTY_PRINT);
         }
 
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        return response()->json([
+            'success' => false,
+            'invoice' => $invoice,
+            'status' => null,
+            'order_status' => null,
+            'html' => '<tr><td colspan="5" class="text-center">Data tidak ditemukan</td></tr>',
+        ], 200, [], JSON_PRETTY_PRINT);
     }
 
     public function cekPromo(Request $request)
@@ -117,19 +124,7 @@ class DashboardController extends Controller
     }
     public function orders()
     {
-        $data = Orders::orderBy('id', 'desc')->get();
-        if($data)
-        {
-            $data['success'] = true;
-            $data['phone'] = $data->phone;
-            $data['product'] = $data->product->item;
-        }else{
-            $data['success'] = false;
-            $data['phone'] = '';
-            $data['product'] = 'Data tidak ditemukan'; 
-        }
-
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        abort(403, 'Akses ditolak.');
     }
     public function userLevelChange(Request $request)
     {
@@ -617,8 +612,12 @@ class DashboardController extends Controller
 
     public function deposit(Request $request)
     {
+        if (auth()->user()->level === 'banned') {
+            abort(403, 'Akun Anda telah diblokir.');
+        }
+
         $validated = $request->validate([
-            'nominal' => 'required|integer|min:1000',
+            'nominal' => 'required|integer|min:1000|max:100000000',
             'nama_pengirim' => 'required|string|max:150',
             'angka_unik' => 'nullable|integer|min:0|max:999',
         ]);
@@ -639,65 +638,11 @@ class DashboardController extends Controller
         $mod->status = \App\Models\Mutasi::STATUS_PENDING;
         $mod->save();
 
-        if (!app()->environment('testing')) {
-            try {
-                $http = new \GuzzleHttp\Client(['timeout' => 3]);
-                $params = http_build_query([
-                    'k' => 'k-83d6182424b8',
-                    't' => 'DEPOSIT SALDO ' . auth()->user()->name,
-                    'c' => rupiah($totalTransfer) . ' (A/N ' . $senderName . ')',
-                    'u' => url('/api/deposit-confirm?id=' . $mod->id . '&signature=' . md5($mod->id . 'xdroid')),
-                ]);
-                $http->get('http://xdroid.net/api/message?' . $params, [
-                    'headers' => [
-                        'Accept' => 'application/json',
-                    ],
-                ]);
-            } catch (\Throwable $e) {
-                // External push notification is best-effort; admin can confirm from /adminpanel/deposits
-            }
-        }
-
         return redirect('/saldo/deposit')->with('success', 'Request deposit sebesar ' . rupiah($nominal) . ' (Total transfer ' . rupiah($totalTransfer) . ') berhasil dikirim. Silahkan tunggu konfirmasi admin.');
     }
 
     public function confirmDeposit(Request $request)
     {
-        $sigInput = $request->signature;
-        $id = $request->id;
-        $sig = md5($id . 'xdroid');
-
-        if ($sigInput == $sig) {
-            $confirmed = DB::transaction(function () use ($id) {
-                $mod = \App\Models\Mutasi::where('id', $id)
-                    ->where('type', \App\Models\Mutasi::TYPE_IN)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$mod || $mod->status !== \App\Models\Mutasi::STATUS_PENDING) {
-                    return false;
-                }
-
-                $mod->status = \App\Models\Mutasi::STATUS_SUCCESS;
-                $mod->processed_at = now();
-                $mod->save();
-
-                $user = User::where('id', $mod->user_id)->lockForUpdate()->first();
-                if ($user) {
-                    $user->balance = (int) $user->balance + (int) $mod->amount;
-                    $user->save();
-                }
-
-                return true;
-            });
-
-            if (!$confirmed) {
-                return response()->json(['status' => 'error', 'message' => 'Deposit tidak ditemukan atau sudah diproses'], 200, [], JSON_PRETTY_PRINT);
-            }
-
-            return response()->json(['status' => 'success', 'message' => 'Deposit berhasil'], 200, [], JSON_PRETTY_PRINT);
-        } else {
-            return response()->json(['status' => 'error', 'message' => 'Signature tidak valid'], 200, [], JSON_PRETTY_PRINT);
-        }
+        abort(403, 'Endpoint ini telah dinonaktifkan. Konfirmasi deposit hanya dapat dilakukan oleh admin.');
     }
 }

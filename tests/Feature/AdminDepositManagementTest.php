@@ -170,10 +170,9 @@ class AdminDepositManagementTest extends TestCase
         $secondApprove->assertRedirect('/adminpanel/deposits');
         $secondApprove->assertSessionHas('error', 'Request deposit sudah diproses sebelumnya.');
 
-        // Legacy API confirm also cannot double-credit
+        // Legacy API confirm endpoint is removed (404) and cannot double-credit
         $apiConfirm = $this->get('/api/deposit-confirm?id=' . $pending->id . '&signature=' . md5($pending->id . 'xdroid'));
-        $apiConfirm->assertStatus(200);
-        $apiConfirm->assertJson(['status' => 'error']);
+        $apiConfirm->assertStatus(404);
 
         $user->refresh();
         $this->assertSame(325000, (int) $user->balance);

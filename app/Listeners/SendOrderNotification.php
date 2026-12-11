@@ -28,58 +28,95 @@ class SendOrderNotification
      */
     public function handle(OrderProcessed $event)
     {
-        $status = $event->paymentStatus;
-        $invoice = $event->invoice;
-        $order = Orders::where('invoice', $invoice)->first();
-        if (strtolower($status) == 'paid' && $order->order_status !== 'completed') {
-            $serviceCode = $order->product->provider_item;
-            $datax = json_decode($order->data, true);
-            $data1 = @$datax[0];
-            $data2 = @$datax[1];
-            if ($order->trxid == null && $order->order_status == 'processing') {
-                // order type
-                if ($order->product->service->category == 'game' || $order->product->service->category == 'lainnya') {
-                    @$vip = (new VipaymentController)->gameMake($serviceCode, $data1, $data2);
-                } elseif ($order->product->service->category == 'pulsa' || $order->product->service->category == 'paket-internet' || $order->product->service->category == 'token') {
-                    @$vip = (new VipaymentController)->prepaidMake($serviceCode, $data1);
-                } else {
-                    $order->order_status = 'processing';
-                    $order->note = '-';
-                    $order->save();
-                    return;
-                }
-                @$vip = json_decode(@$vip->getContent(), true);
+        $status = strtolower((string) $event->paymentStatus);
+        $invoice = (string) $event->invoice;
+        $order = Orders::with('product.service')->where('invoice', $invoice)->first();
 
-
-                if (@$vip['result'] === false) {
-                    $order->order_status = 'processing';
-                    $order->note = '-';
-                    $order->save();
-                    return;
-                } else {
-
-                    if (@$vip['data']['status'] == 'success') {
-                        $order->order_status = 'completed';
-                        $order->note = @$vip['data']['note'];
-                        $order->trxid = @$vip['data']['trxid'];
-                        $order->save();
-                    } elseif (@$vip['data']['status'] == 'waiting') {
-                        $order->order_status = 'processing';
-                        $order->note = @$vip['data']['note'];
-                        $order->trxid = @$vip['data']['trxid'];
-                        $order->save();
-                    } else {
-                        $order->order_status = 'cancelled';
-                        $order->note = @$vip['data']['note'];
-                        $order->trxid = @$vip['data']['trxid'];
-                        $order->save();
-                    }
-                }
-                file_put_contents(storage_path('vip-log.txt'), json_encode(@$vip) . "\n", FILE_APPEND);
-            }
-         
-        } else {
+        if (
+            $status !== 'paid'
+            || !$order
+            || $order->status !== 'completed'
+            || $order->order_status !== 'processing'
+            || !empty($order->trxid)
+            || !$order->product
+            || !$order->product->service
+        ) {
             file_put_contents(storage_path('vip-log.txt'), "FAILED => " . json_encode($order) . "\n", FILE_APPEND);
+            return;
         }
+
+        $pendingToken = 'PENDING-' . $order->invoice;
+        $claimed = Orders::where('id', $order->id)
+            ->where('status', 'completed')
+            ->where('order_status', 'processing')
+            ->whereNull('trxid')
+            ->update(['trxid' => $pendingToken]);
+
+        if ($claimed !== 1) {
+            return;
+        }
+
+        $order->refresh();
+
+        $serviceCode = $order->product->provider_item;
+        $datax = json_decode((string) $order->data, true);
+        $data1 = is_array($datax) ? ($datax[0] ?? null) : null;
+        $data2 = is_array($datax) ? ($datax[1] ?? null) : null;
+        $category = $order->product->service->category;
+
+        try {
+            if ($category === 'game' || $category === 'lainnya') {
+                $vipResponse = (new VipaymentController)->gameMake($serviceCode, $data1, $data2);
+            } elseif ($category === 'pulsa' || $category === 'paket-internet' || $category === 'token') {
+                $vipResponse = (new VipaymentController)->prepaidMake($serviceCode, $data1);
+            } else {
+                $order->order_status = 'processing';
+                $order->note = '-';
+                $order->trxid = null;
+                $order->save();
+                return;
+            }
+
+            $vip = json_decode($vipResponse->getContent(), true);
+        } catch (\Throwable $e) {
+            $order->order_status = 'processing';
+            $order->note = '-';
+            $order->trxid = null;
+            $order->save();
+            file_put_contents(storage_path('vip-log.txt'), "EXCEPTION => " . $e->getMessage() . "\n", FILE_APPEND);
+            return;
+        }
+
+        if (!is_array($vip) || ($vip['result'] ?? false) === false || empty($vip['data']) || !is_array($vip['data'])) {
+            $order->order_status = 'processing';
+            $order->note = '-';
+            $order->trxid = null;
+            $order->save();
+            file_put_contents(storage_path('vip-log.txt'), json_encode($vip) . "\n", FILE_APPEND);
+            return;
+        }
+
+        $providerStatus = $vip['data']['status'] ?? null;
+        $providerTrxId = $vip['data']['trxid'] ?? null;
+        $providerNote = $vip['data']['note'] ?? '-';
+
+        if ($providerStatus === 'success') {
+            $order->order_status = 'completed';
+            $order->note = $providerNote;
+            $order->trxid = $providerTrxId;
+            $order->save();
+        } elseif ($providerStatus === 'waiting') {
+            $order->order_status = 'processing';
+            $order->note = $providerNote;
+            $order->trxid = $providerTrxId;
+            $order->save();
+        } else {
+            $order->order_status = 'cancelled';
+            $order->note = $providerNote;
+            $order->trxid = $providerTrxId;
+            $order->save();
+        }
+
+        file_put_contents(storage_path('vip-log.txt'), json_encode($vip) . "\n", FILE_APPEND);
     }
 }

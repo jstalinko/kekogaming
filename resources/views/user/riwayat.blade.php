@@ -42,7 +42,7 @@
                                         #{{ $order->invoice }} <i class="fa fa-external-link-alt ms-1 small"></i>
                                     </a>
                                 </td>
-                                <td class="fw-semibold text-white">{{ $order->product->service->name }} - {{ $order->product->item }}</td>
+                                <td class="fw-semibold text-white">{{ $order->product?->service?->name ?? '-' }} - {{ $order->product?->item ?? '-' }}</td>
                                 <td class="text-muted">{{ $order->data }}</td>
                                 <td>{!! badgeStatusBayar($order->status) !!}</td>
                                 <td class="small text-muted">{{ $order->created_at }}</td>

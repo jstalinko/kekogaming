@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FrontendUser;
 use App\Http\Controllers\FrontendAdmin;
 use App\Http\Controllers\API\TriPayController;
+use App\Http\Controllers\API\VipaymentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\Crud\ProductsController;
@@ -29,7 +30,7 @@ use App\Http\Controllers\ReferralController;
 Route::get('/', [FrontendUser::class, 'index']);
 
 Route::get('/dashboard', [FrontendUser::class, 'homeView'])->middleware('auth');
-Route::get('/riwayat',[FrontendUser::class , 'riwayatView']);
+Route::get('/riwayat', [FrontendUser::class, 'riwayatView'])->middleware('auth');
 Route::get('/saldo/deposit', [FrontendUser::class, 'depositView'])->middleware('auth');
 Route::post('/saldo/deposit',[DashboardController::class , 'deposit'])->middleware('auth');
 Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView'])->middleware('auth');
@@ -43,6 +44,18 @@ Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
 Route::get('/api/payment/channels', [TriPayController::class, 'channels']);
 Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction']);
 Route::get('/api/cek-promo', [DashboardController::class, 'cekPromo']);
+Route::get('/api/games/check', [VipaymentController::class, 'gameCheck'])->middleware('throttle:30,1');
+
+Route::group(['prefix' => 'api', 'middleware' => 'admin'], function () {
+    Route::get('/profile', [VipaymentController::class, 'profile']);
+    Route::group(['prefix' => 'services'], function () {
+        Route::get('/game-streaming', [VipaymentController::class, 'gameAll']);
+        Route::get('/prepaid', [VipaymentController::class, 'prepaidAll']);
+        Route::get('/postpaid', [VipaymentController::class, 'postpaidAll']);
+        Route::get('/sosmed', [VipaymentController::class, 'sosmedAll']);
+        Route::post('/refresh-game', [VipaymentController::class, 'refreshGameAll']);
+    });
+});
 Route::get('/category/{slug}' , [FrontendUser::class, 'categoryView'])->name('category');
 Route::get('/payment/{invoice}', [FrontendUser::class, 'paymentView'])->name('payment');
 Route::get('/p/{slug}',[FrontendUser::class , 'detailPost']);

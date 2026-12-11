@@ -116,23 +116,38 @@ class FrontendUser extends Controller
         {
             return redirect('/')->with('error','Produk tidak ditemukan');
         }
+        if ((int) $data['order']->user_id > 0) {
+            if (!auth()->check() || ((int) auth()->id() !== (int) $data['order']->user_id && auth()->user()->level !== 'admin')) {
+                return redirect('/')->with('error', 'Anda tidak memiliki akses ke pesanan ini.');
+            }
+        }
         $data['paymentGateway'] = \App\Models\PaymentGateway::where('code', $data['order']->payment_method)->first();
         return view('payment',$data);
     }
 
     public function categoryView(Request $request)
     {
+        $postpaidId = Services::where('category', 'postpaid')->first()?->id;
+        $pulsaId = Services::where('category', 'pulsa')->first()?->id;
+        $tokenId = Services::where('category', 'token')->first()?->id;
+        $internetId = Services::where('category', 'internet')->first()?->id;
+
         $dataType = [
-            'tagihan' => Products::where('service_id',Services::where('category','postpaid')->first()?->idd)->get(),
-            'pulsa' => Products::where('service_id',Services::where('category','pulsa')->first()?->id)->get(),
-            'listrik' => Products::where('service_id',Services::where('category','token')->first()?->id)->get(),
-            'paket-internet' => Products::where('service_id',Services::where('category','internet')?->first()->id)->get(),
-            //'listrik-postpaid' => Products::where('service_id',Services::where('category','postpaid')->whereLike('name','%pln%')->first()->id)->get(),
+            'tagihan' => $postpaidId ? Products::where('service_id', $postpaidId)->get() : collect(),
+            'pulsa' => $pulsaId ? Products::where('service_id', $pulsaId)->get() : collect(),
+            'listrik' => $tokenId ? Products::where('service_id', $tokenId)->get() : collect(),
+            'paket-internet' => $internetId ? Products::where('service_id', $internetId)->get() : collect(),
         ];
+
+        $slug = (string) $request->slug;
+        if (!array_key_exists($slug, $dataType)) {
+            abort(404);
+        }
+
         $data['params'] = $request;
-        $data['data'] = $dataType[$request->slug]; 
+        $data['data'] = $dataType[$slug];
         $data['all'] = $dataType;
-        return view('category',$data);
+        return view('category', $data);
     }
 
     public function detailPost(Request $request)

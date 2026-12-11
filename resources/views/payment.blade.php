@@ -227,9 +227,9 @@
     <script type="text/javascript">
         $(document).ready(function() {
             function checkOrder() {
-                @if (empty($_GET['success']))
+                @if (empty($_GET['success']) && !empty($order->trxid))
                     $.ajax({
-                        url: '/api/games/check?trxid={{ $order->trxid }}',
+                        url: '/api/games/check?trxid={{ urlencode($order->trxid) }}&invoice={{ urlencode($order->invoice) }}',
                         type: 'GET',
                         dataType: 'json',
                         success: function(data) {
@@ -304,9 +304,8 @@
                 var codegame = $('#codegame').val();
                 $.ajax({
                     url: '/api/games/validate',
-                    type: 'POST',
+                    type: 'GET',
                     data: {
-                        _token: '{{ csrf_token() }}',
                         code: codegame,
                         target: target1,
                         additional_target: target2

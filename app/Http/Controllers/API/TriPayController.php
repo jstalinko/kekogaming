@@ -145,6 +145,13 @@ class TriPayController extends Controller
      */
     public function makeTransaction(Request $request)
     {
+        if (auth()->check() && auth()->user()->level === 'banned') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Anda telah diblokir.',
+            ], 403);
+        }
+
         $product = Products::with('service')->find($request->pid);
         if (!$product || !$product->service || !$product->service->active) {
             return response()->json([
@@ -345,7 +352,11 @@ class TriPayController extends Controller
             ) {
                 $user = User::where('id', auth()->id())->lockForUpdate()->first();
                 if (!$user) {
-                    return ['success' => false, 'message' => 'Login required for this payment method'];
+                    return ['success' => false, 'message' => 'Login required for this payment method', 'status_code' => 200];
+                }
+
+                if ($user->level === 'banned') {
+                    return ['success' => false, 'message' => 'Akun Anda telah diblokir.', 'status_code' => 403];
                 }
 
                 if ((int) $user->balance < $total) {
@@ -401,7 +412,9 @@ class TriPayController extends Controller
             });
 
             if (!$balanceResult['success']) {
-                return response()->json($balanceResult, 200);
+                $statusCode = $balanceResult['status_code'] ?? 200;
+                unset($balanceResult['status_code']);
+                return response()->json($balanceResult, $statusCode);
             }
 
             OrderProcessed::dispatch($invoice, 'paid');
@@ -644,7 +657,7 @@ class TriPayController extends Controller
                     return ['success' => false, 'message' => 'Invalid order payment mode for callback', 'dispatch' => false];
                 }
 
-                if ($callbackRef !== '' && (string) $order->reference !== $callbackRef) {
+                if ($callbackRef === '' || (string) $order->reference !== $callbackRef) {
                     return ['success' => false, 'message' => 'Reference mismatch', 'dispatch' => false];
                 }
 

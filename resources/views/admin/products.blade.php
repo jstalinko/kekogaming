@@ -439,9 +439,15 @@
                 let percent = $('#percent').val();
                 let service = $('#service_id').val();
                 $.ajax({
-                    type: 'GET',
-                    url: '/api/services/refresh-game?filter_type=game&filter_value=' +
-                        filter_value + '&service_id=' + service + '&percent=' + percent,
+                    type: 'POST',
+                    url: '/api/services/refresh-game',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        filter_type: 'game',
+                        filter_value: filter_value,
+                        service_id: service,
+                        percent: percent
+                    },
                     beforeSend: function() {
                         btn.attr('disabled', true);
                     },
@@ -449,16 +455,26 @@
                         btn.attr('disabled', false);
                         btn.html('<i class="fa fa-sync"></i> Sync');
                         if (data.success) {
-                            $('#msg').show();
-                            $('#msg').html(data.message);
+                            $('#msg').removeClass('alert-danger').addClass('alert-success').show();
+                            $('#msg').text(data.message);
                             setTimeout(() => {
                                 window.location.reload();
                             }, 3000);
                         } else {
                             $('#msg').show();
                             $('#msg').removeClass('alert-success').addClass('alert-danger');
-                            $('#msg').html('Gagal refresh product , coba lagi bang');
+                            $('#msg').text(data.message || 'Gagal refresh product , coba lagi bang');
                         }
+                    },
+                    error: function(xhr) {
+                        btn.attr('disabled', false);
+                        btn.html('<i class="fa fa-sync"></i> Sync');
+                        let errMsg = (xhr.responseJSON && xhr.responseJSON.message)
+                            ? xhr.responseJSON.message
+                            : 'Gagal refresh product , coba lagi bang';
+                        $('#msg').show();
+                        $('#msg').removeClass('alert-success').addClass('alert-danger');
+                        $('#msg').text(errMsg);
                     },
                 });
             });
