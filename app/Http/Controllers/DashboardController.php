@@ -56,20 +56,64 @@ class DashboardController extends Controller
 
     public function cekPromo(Request $request)
     {
-        $data = \App\Models\Promo::where('code' , $request->code)->first();
-        if($data)
-        {
-            $data['success'] = true;
-            $data['code'] = $data->code;
-            $data['value'] = $data->value;
-            $data['type'] = $data->type;
-        }else{
-            $data['success'] = false;
-            $data['code'] = $request->code;
-            $data['value'] = 'Code tidak ditemukan'; 
+        $rawCode = trim((string) $request->input('code', ''));
+        if ($rawCode === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masukkan kode voucher terlebih dahulu.',
+            ], 200, [], JSON_PRETTY_PRINT);
         }
 
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        $promo = \App\Models\Promo::findByCode($rawCode);
+        if (!$promo) {
+            return response()->json([
+                'success' => false,
+                'code' => strtoupper($rawCode),
+                'message' => 'Kode voucher tidak ditemukan.',
+            ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        $unavailableReason = $promo->unavailableReason();
+        if ($unavailableReason !== null) {
+            return response()->json([
+                'success' => false,
+                'code' => $promo->code,
+                'message' => $unavailableReason,
+            ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        if ($request->filled('pid')) {
+            $product = \App\Models\Products::with('service')->find($request->input('pid'));
+            if (!$product || !$product->service || !$product->service->active) {
+                return response()->json([
+                    'success' => false,
+                    'code' => $promo->code,
+                    'message' => 'Item produk tidak ditemukan atau tidak aktif.',
+                ], 200, [], JSON_PRETTY_PRINT);
+            }
+
+            $originalPrice = isReseller() ? $product->effectiveResellerPrice() : (int) $product->price;
+            $eval = $promo->evaluateForAmount($originalPrice);
+            if (!$eval['valid']) {
+                return response()->json([
+                    'success' => false,
+                    'code' => $promo->code,
+                    'message' => $eval['message'],
+                ], 200, [], JSON_PRETTY_PRINT);
+            }
+
+            return response()->json(array_merge(['success' => true], $eval), 200, [], JSON_PRETTY_PRINT);
+        }
+
+        return response()->json([
+            'success' => true,
+            'promo_id' => (int) $promo->id,
+            'code' => $promo->code,
+            'type' => $promo->type,
+            'value' => (int) $promo->value,
+            'description' => (string) $promo->description,
+            'remaining_quota' => $promo->remainingQuota(),
+        ], 200, [], JSON_PRETTY_PRINT);
     }
     public function orders()
     {

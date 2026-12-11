@@ -39,6 +39,11 @@ class Orders extends Model
         return $this->hasOne(ReferralCommission::class, 'order_id');
     }
 
+    public function promo()
+    {
+        return $this->belongsTo(Promo::class, 'promo_id');
+    }
+
   
     
 }

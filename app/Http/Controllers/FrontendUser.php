@@ -70,9 +70,18 @@ class FrontendUser extends Controller
 
     public function daftarHargaView(Request $request)
     {
-        $data['products'] = ($request->cat) ? Products::where('service_id',$request->cat)->get() : Products::orderBy('id', 'desc')->get();
-        $data['services'] = Services::orderBy('id', 'desc')->get();
-        return view('daftar-harga',$data);
+        $productsQuery = Products::with('service')
+            ->whereHas('service', function ($query) {
+                $query->active();
+            });
+
+        if ($request->filled('cat')) {
+            $productsQuery->where('service_id', $request->cat);
+        }
+
+        $data['products'] = $productsQuery->orderBy('id', 'desc')->get();
+        $data['services'] = Services::active()->orderBy('id', 'desc')->get();
+        return view('daftar-harga', $data);
     }
 
     public function orderView(Request $request)

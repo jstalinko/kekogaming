@@ -8,6 +8,7 @@ use App\Models\Mutasi;
 use App\Models\Orders;
 use App\Models\PaymentGateway;
 use App\Models\Products;
+use App\Models\Promo;
 use App\Models\User;
 use App\Services\ReferralService;
 use Ibnuhalimm\LaravelTripay\Facades\Tripay;
@@ -181,15 +182,42 @@ class TriPayController extends Controller
         }
 
         // Server-authoritative base product price (never trust client-sent price/amount)
-        $basePrice = isReseller() ? $product->effectiveResellerPrice() : (int) $product->price;
-        if ($basePrice <= 0) {
+        $originalPrice = isReseller() ? $product->effectiveResellerPrice() : (int) $product->price;
+        if ($originalPrice <= 0) {
             return response()->json([
                 'success' => false,
                 'message' => 'Harga produk tidak valid',
             ], 200);
         }
 
-        if ($request->filled('price') && (int) round((float) $request->input('price')) !== $basePrice) {
+        // Validate optional promo/voucher code with strict server-side discount calculation
+        $rawPromoCode = trim((string) $request->input('promo_code', ''));
+        $promo = null;
+        $discountAmount = 0;
+        $discountedPrice = $originalPrice;
+
+        if ($rawPromoCode !== '') {
+            $promo = Promo::findByCode($rawPromoCode);
+            if (!$promo) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kode voucher tidak ditemukan.',
+                ], 200);
+            }
+
+            $promoEval = $promo->evaluateForAmount($originalPrice);
+            if (!$promoEval['valid']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $promoEval['message'],
+                ], 200);
+            }
+
+            $discountAmount = (int) $promoEval['discount'];
+            $discountedPrice = (int) $promoEval['final_price'];
+        }
+
+        if ($request->filled('price') && (int) round((float) $request->input('price')) !== $originalPrice) {
             session()->flash('error', 'Gagal membuat pesanan, silakan coba lagi');
             return response()->json([
                 'success' => false,
@@ -197,7 +225,15 @@ class TriPayController extends Controller
             ], 200);
         }
 
-        if ($request->filled('amount') && (int) round((float) $request->input('amount')) !== $basePrice) {
+        if ($request->filled('discount') && (int) round((float) $request->input('discount')) !== $discountAmount) {
+            session()->flash('error', 'Gagal membuat pesanan, silakan coba lagi');
+            return response()->json([
+                'success' => false,
+                'message' => 'Discount not match',
+            ], 200);
+        }
+
+        if ($request->filled('amount') && (int) round((float) $request->input('amount')) !== $discountedPrice) {
             session()->flash('error', 'Gagal membuat pesanan, silakan coba lagi');
             return response()->json([
                 'success' => false,
@@ -234,9 +270,9 @@ class TriPayController extends Controller
             ], 200);
         }
 
-        // Enforce gateway min/max transaction limits
-        if (!$gateway->supportsAmount($basePrice)) {
-            $limitMsg = $gateway->min_amount > 0 && $basePrice < $gateway->min_amount
+        // Enforce gateway min/max transaction limits against actual payable subtotal (after discount)
+        if (!$gateway->supportsAmount($discountedPrice)) {
+            $limitMsg = $gateway->min_amount > 0 && $discountedPrice < $gateway->min_amount
                 ? 'Minimal transaksi untuk ' . $gateway->name . ' adalah ' . rupiah($gateway->min_amount)
                 : 'Maksimal transaksi untuk ' . $gateway->name . ' adalah ' . rupiah((int) $gateway->max_amount);
 
@@ -246,9 +282,9 @@ class TriPayController extends Controller
             ], 200);
         }
 
-        // Server-authoritative fee & total calculation (prevents client fee/total tampering)
-        $fee = $gateway->calculateFee($basePrice);
-        $total = $basePrice + $fee;
+        // Server-authoritative fee & total calculation on discounted subtotal (prevents client fee/total tampering)
+        $fee = $gateway->calculateFee($discountedPrice);
+        $total = $discountedPrice + $fee;
 
         if ($request->filled('fee') && (float) $request->input('fee') < 0) {
             return response()->json([
@@ -288,7 +324,7 @@ class TriPayController extends Controller
         }
 
         $productName = ($product->service?->name ?? $product->name) . ' - ' . $product->item;
-        $invoice = makeInvoice($basePrice, $productName);
+        $invoice = makeInvoice($discountedPrice, $productName);
         $customerName = auth()->check() ? auth()->user()->name : 'GUEST';
         $email = auth()->check() ? auth()->user()->email : $phone . '@c.us';
 
@@ -297,6 +333,8 @@ class TriPayController extends Controller
             $balanceResult = DB::transaction(function () use (
                 $invoice,
                 $referrer,
+                $promo,
+                $discountAmount,
                 $product,
                 $productName,
                 $orderData,
@@ -314,6 +352,19 @@ class TriPayController extends Controller
                     return ['success' => false, 'message' => 'Saldo tidak cukup'];
                 }
 
+                $appliedPromo = null;
+                if ($promo !== null) {
+                    $appliedPromo = Promo::where('id', $promo->id)->lockForUpdate()->first();
+                    if (!$appliedPromo || !$appliedPromo->isUsable()) {
+                        return [
+                            'success' => false,
+                            'message' => $appliedPromo?->unavailableReason() ?? 'Kode voucher tidak tersedia.',
+                        ];
+                    }
+                    $appliedPromo->used = (int) $appliedPromo->used + 1;
+                    $appliedPromo->save();
+                }
+
                 $user->balance = (int) $user->balance - $total;
                 $user->save();
 
@@ -321,7 +372,8 @@ class TriPayController extends Controller
                 $history->user_id = $user->id;
                 $history->amount = $total;
                 $history->type = Mutasi::TYPE_OUT;
-                $history->description = 'Pembelian ' . $productName . ' (#' . $invoice . ')';
+                $history->description = 'Pembelian ' . $productName . ' (#' . $invoice . ')'
+                    . ($appliedPromo ? ' [Voucher ' . $appliedPromo->code . ']' : '');
                 $history->status = Mutasi::STATUS_SUCCESS;
                 $history->save();
 
@@ -330,6 +382,9 @@ class TriPayController extends Controller
                 $saveorder->user_id = $user->id;
                 $saveorder->referrer_id = $referrer?->id;
                 $saveorder->referral_code = $referrer?->referral_code;
+                $saveorder->promo_id = $appliedPromo?->id;
+                $saveorder->promo_code = $appliedPromo?->code;
+                $saveorder->discount_amount = $appliedPromo ? $discountAmount : 0;
                 $saveorder->product_id = $product->id;
                 $saveorder->quantity = 1;
                 $saveorder->data = json_encode($orderData);
@@ -355,6 +410,8 @@ class TriPayController extends Controller
                 'success' => true,
                 'invoice' => $invoice,
                 'payment_mode' => PaymentGateway::MODE_BALANCE,
+                'discount' => $discountAmount,
+                'total' => $total,
                 'data' => $orderData,
             ], 200, [], JSON_PRETTY_PRINT);
         }
@@ -363,27 +420,64 @@ class TriPayController extends Controller
         if ($gateway->isManual()) {
             $reference = 'MANUAL-' . $invoice;
 
-            $saveorder = new Orders();
-            $saveorder->invoice = $invoice;
-            $saveorder->user_id = auth()->check() ? auth()->user()->id : 0;
-            $saveorder->referrer_id = $referrer?->id;
-            $saveorder->referral_code = $referrer?->referral_code;
-            $saveorder->product_id = $product->id;
-            $saveorder->quantity = 1;
-            $saveorder->data = json_encode($orderData);
-            $saveorder->total = $total;
-            $saveorder->status = 'pending';
-            $saveorder->payment_method = $gateway->code;
-            $saveorder->order_status = 'pending';
-            $saveorder->phone = $phone;
-            $saveorder->reference = $reference;
-            $saveorder->fee = $fee;
-            $saveorder->save();
+            $manualResult = DB::transaction(function () use (
+                $invoice,
+                $reference,
+                $referrer,
+                $promo,
+                $discountAmount,
+                $product,
+                $orderData,
+                $total,
+                $fee,
+                $gateway,
+                $phone
+            ) {
+                $appliedPromo = null;
+                if ($promo !== null) {
+                    $appliedPromo = Promo::where('id', $promo->id)->lockForUpdate()->first();
+                    if (!$appliedPromo || !$appliedPromo->isUsable()) {
+                        return [
+                            'success' => false,
+                            'message' => $appliedPromo?->unavailableReason() ?? 'Kode voucher tidak tersedia.',
+                        ];
+                    }
+                    $appliedPromo->used = (int) $appliedPromo->used + 1;
+                    $appliedPromo->save();
+                }
+
+                $saveorder = new Orders();
+                $saveorder->invoice = $invoice;
+                $saveorder->user_id = auth()->check() ? auth()->user()->id : 0;
+                $saveorder->referrer_id = $referrer?->id;
+                $saveorder->referral_code = $referrer?->referral_code;
+                $saveorder->promo_id = $appliedPromo?->id;
+                $saveorder->promo_code = $appliedPromo?->code;
+                $saveorder->discount_amount = $appliedPromo ? $discountAmount : 0;
+                $saveorder->product_id = $product->id;
+                $saveorder->quantity = 1;
+                $saveorder->data = json_encode($orderData);
+                $saveorder->total = $total;
+                $saveorder->status = 'pending';
+                $saveorder->payment_method = $gateway->code;
+                $saveorder->order_status = 'pending';
+                $saveorder->phone = $phone;
+                $saveorder->reference = $reference;
+                $saveorder->fee = $fee;
+                $saveorder->save();
+
+                return ['success' => true];
+            });
+
+            if (!$manualResult['success']) {
+                return response()->json($manualResult, 200);
+            }
 
             return response()->json([
                 'success' => true,
                 'invoice' => $invoice,
                 'payment_mode' => PaymentGateway::MODE_MANUAL,
+                'discount' => $discountAmount,
                 'data' => [
                     'reference' => $reference,
                     'payment_name' => $gateway->name,
@@ -396,10 +490,36 @@ class TriPayController extends Controller
         }
 
         /** MODE 3: AUTOMATIC PAYMENT (TRIPAY) */
+        $reservedPromo = null;
+        if ($promo !== null) {
+            $reserveResult = DB::transaction(function () use ($promo) {
+                $lockedPromo = Promo::where('id', $promo->id)->lockForUpdate()->first();
+                if (!$lockedPromo || !$lockedPromo->isUsable()) {
+                    return [
+                        'success' => false,
+                        'message' => $lockedPromo?->unavailableReason() ?? 'Kode voucher tidak tersedia.',
+                    ];
+                }
+                $lockedPromo->used = (int) $lockedPromo->used + 1;
+                $lockedPromo->save();
+
+                return ['success' => true, 'promo' => $lockedPromo];
+            });
+
+            if (!$reserveResult['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $reserveResult['message'],
+                ], 200);
+            }
+
+            $reservedPromo = $reserveResult['promo'];
+        }
+
         $params = [
             'method' => $gateway->code,
             'merchant_ref' => $invoice,
-            'amount' => $basePrice,
+            'amount' => $discountedPrice,
             'customer_name' => $customerName,
             'customer_email' => $email,
             'customer_phone' => $phone,
@@ -409,8 +529,8 @@ class TriPayController extends Controller
             'order_items' => [
                 [
                     'sku' => '#PID' . $product->id,
-                    'name' => $productName,
-                    'price' => $basePrice,
+                    'name' => $productName . ($reservedPromo ? ' (Voucher ' . $reservedPromo->code . ')' : ''),
+                    'price' => $discountedPrice,
                     'quantity' => 1,
                 ],
             ],
@@ -419,6 +539,9 @@ class TriPayController extends Controller
         try {
             $dt = json_decode(json_encode(Tripay::createTransaction($params)), true);
         } catch (\Throwable $e) {
+            if ($reservedPromo) {
+                Promo::releaseQuotaById($reservedPromo->id);
+            }
             return response()->json([
                 'success' => false,
                 'invoice' => $invoice,
@@ -428,13 +551,16 @@ class TriPayController extends Controller
 
         if (is_array($dt) && !empty($dt['success']) && !empty($dt['data']['reference'])) {
             $tripayFee = isset($dt['data']['total_fee']) ? max(0, (int) round((float) $dt['data']['total_fee'])) : $fee;
-            $tripayTotal = isset($dt['data']['amount']) ? max($basePrice, (int) round((float) $dt['data']['amount'])) : $total;
+            $tripayTotal = isset($dt['data']['amount']) ? max($discountedPrice, (int) round((float) $dt['data']['amount'])) : $total;
 
             $saveorder = new Orders();
             $saveorder->invoice = $invoice;
             $saveorder->user_id = auth()->check() ? auth()->user()->id : 0;
             $saveorder->referrer_id = $referrer?->id;
             $saveorder->referral_code = $referrer?->referral_code;
+            $saveorder->promo_id = $reservedPromo?->id;
+            $saveorder->promo_code = $reservedPromo?->code;
+            $saveorder->discount_amount = $reservedPromo ? $discountAmount : 0;
             $saveorder->product_id = $product->id;
             $saveorder->quantity = 1;
             $saveorder->data = json_encode($orderData);
@@ -451,8 +577,13 @@ class TriPayController extends Controller
                 'success' => true,
                 'invoice' => $invoice,
                 'payment_mode' => PaymentGateway::MODE_AUTOMATIC,
+                'discount' => $discountAmount,
                 'data' => $dt['data'],
             ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        if ($reservedPromo) {
+            Promo::releaseQuotaById($reservedPromo->id);
         }
 
         session()->flash('error', 'Server Error');
@@ -525,10 +656,18 @@ class TriPayController extends Controller
                 }
 
                 if ($status === 'EXPIRED') {
+                    $wasPending = $order->status === 'pending';
                     $order->status = 'cancelled';
                     $order->order_status = 'cancelled';
                     $order->save();
-                    return ['success' => true, 'message' => 'Order expired', 'dispatch' => false];
+                    if ($wasPending && !empty($order->promo_id)) {
+                        $lockedPromo = Promo::where('id', $order->promo_id)->lockForUpdate()->first();
+                        if ($lockedPromo && (int) $lockedPromo->used > 0) {
+                            $lockedPromo->used = (int) $lockedPromo->used - 1;
+                            $lockedPromo->save();
+                        }
+                    }
+                    return ['success' => true, 'message' => 'Order expired', 'invoice' => $merchantRef, 'dispatch' => false];
                 }
 
                 if ($status === 'FAILED') {
@@ -604,9 +743,17 @@ class TriPayController extends Controller
             }
 
             if ($status === 'EXPIRED') {
+                $wasPending = $order->status === 'pending';
                 $order->status = 'cancelled';
                 $order->order_status = 'cancelled';
                 $order->save();
+                if ($wasPending && !empty($order->promo_id)) {
+                    $lockedPromo = Promo::where('id', $order->promo_id)->lockForUpdate()->first();
+                    if ($lockedPromo && (int) $lockedPromo->used > 0) {
+                        $lockedPromo->used = (int) $lockedPromo->used - 1;
+                        $lockedPromo->save();
+                    }
+                }
                 return ['success' => true, 'message' => 'Order expired', 'dispatch' => false];
             }
 

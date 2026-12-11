@@ -42,6 +42,7 @@ Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
 Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
 Route::get('/api/payment/channels', [TriPayController::class, 'channels']);
 Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction']);
+Route::get('/api/cek-promo', [DashboardController::class, 'cekPromo']);
 Route::get('/category/{slug}' , [FrontendUser::class, 'categoryView'])->name('category');
 Route::get('/payment/{invoice}', [FrontendUser::class, 'paymentView'])->name('payment');
 Route::get('/p/{slug}',[FrontendUser::class , 'detailPost']);

@@ -6,6 +6,11 @@
             <i class="fa-solid fa-circle-check me-2"></i>{{ session('success') }}
         </div>
     @endif
+    @if (session('error'))
+        <div class="alert alert-danger rounded-3 border-0 mb-3" style="background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+            <i class="fa-solid fa-circle-exclamation me-2"></i>{{ session('error') }}
+        </div>
+    @endif
 
     <div class="cyber-step-card">
         <div class="cyber-step-header flex-wrap gap-2">
@@ -29,6 +34,7 @@
                         <th>Value</th>
                         <th>Quota</th>
                         <th>Used</th>
+                        <th>Status</th>
                         <th>Description</th>
                         <th>Created</th>
                         <th>Actions</th>
@@ -43,15 +49,26 @@
                                     {{ strtoupper($v->type) }}
                                 </span>
                             </td>
-                            <td class="fw-bold text-white">{{ $v->value }}</td>
+                            <td class="fw-bold text-white">
+                                {{ $v->type === 'percent' ? ($v->value . '%') : rupiah($v->value) }}
+                            </td>
                             <td>{{ $v->quota }}</td>
                             <td>{{ $v->used }}</td>
+                            <td>
+                                @if ($v->status !== 'active')
+                                    <span class="badge rounded-pill bg-secondary px-3">INACTIVE</span>
+                                @elseif ((int) $v->used >= (int) $v->quota)
+                                    <span class="badge rounded-pill bg-warning text-dark px-3">HABIS</span>
+                                @else
+                                    <span class="badge rounded-pill bg-success px-3">ACTIVE</span>
+                                @endif
+                            </td>
                             <td class="text-muted small">{{ $v->description }}</td>
                             <td class="small text-muted">{{ $v->created_at }}</td>
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="/adminpanel/voucher/{{ $v->id }}/edit" class="btn btn-sm btn-primary">Edit</a>
-                                    <a href="/adminpanel/voucher/{{ $v->id }}/delete" class="btn btn-sm btn-outline-danger">Delete</a>
+                                    <a href="/adminpanel/voucher/{{ $v->id }}/delete" class="btn btn-sm btn-outline-danger" onclick="return confirm('Yakin ingin menghapus voucher ini?')">Delete</a>
                                 </div>
                             </td>
                         </tr>

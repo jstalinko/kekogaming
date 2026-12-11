@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Orders;
+use App\Models\Promo;
 use Illuminate\Http\Request;
 
 class OrdersController extends Controller
@@ -110,6 +111,9 @@ class OrdersController extends Controller
                 $order->order_status = 'cancelled';
             }
             $order->save();
+            if ($previousStatus === 'pending' && $status === 'cancelled' && !empty($order->promo_id)) {
+                Promo::releaseQuotaById((int) $order->promo_id);
+            }
             return redirect('/adminpanel/orders')->with('success', 'Status Payment Berhasil Diubah');
         }
 

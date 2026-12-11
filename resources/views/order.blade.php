@@ -315,6 +315,27 @@
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4">
+                        <!-- Kode Voucher / Promo -->
+                        <div class="mb-3 p-3 rounded-3" style="background: rgba(255, 42, 133, 0.05); border: 1px solid rgba(255, 42, 133, 0.22);">
+                            <label for="promo_code" class="form-label fw-semibold small text-light mb-1">
+                                <i class="fa-solid fa-ticket text-pink me-1"></i> Kode Voucher / Promo <span class="text-muted">(Opsional)</span>
+                            </label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="fa-solid fa-tag text-pink"></i></span>
+                                <input type="text" id="promo_code" name="promo_code"
+                                    class="form-control text-uppercase"
+                                    placeholder="Masukkan kode voucher / promo jika ada"
+                                    autocomplete="off">
+                                <button type="button" class="btn btn-primary px-3" id="applyPromoBtn" onclick="applyPromoCode(false)">
+                                    Pakai
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary d-none" id="removePromoBtn" onclick="removePromoCode()" title="Hapus voucher">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <small class="d-block mt-1 d-none" id="promo_feedback"></small>
+                        </div>
+
                         <div class="row g-2 g-md-3" id="RowPayment">
                             <div class="col-12">
                                 <div class="text-center py-4 rounded-3" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255, 42, 133, 0.3);">
@@ -367,6 +388,30 @@
                                     <i class="fa-solid fa-circle-check me-1"></i>Kode referral <b>{{ $referralCode }}</b> aktif{{ !empty($referrerName) ? ' (' . $referrerName . ')' : '' }}.
                                 @endif
                             </small>
+                        </div>
+
+                        <!-- Ringkasan Pembayaran -->
+                        <div id="orderSummaryBox" class="p-3 rounded-3 mb-3 d-none"
+                            style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 42, 133, 0.28);">
+                            <h6 class="fw-bold text-white small mb-2 text-uppercase" style="letter-spacing: 0.5px;">
+                                <i class="fa-solid fa-receipt text-pink me-1"></i> Ringkasan Pembayaran
+                            </h6>
+                            <div class="d-flex justify-content-between small text-muted mb-1">
+                                <span>Harga Item</span>
+                                <span class="text-white" id="summaryOriginalPrice">Rp 0</span>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 d-none" id="summaryDiscountRow" style="color: #75b798;">
+                                <span>Diskon Voucher (<strong id="summaryPromoCode"></strong>)</span>
+                                <span class="fw-semibold" id="summaryDiscountAmount">- Rp 0</span>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted mb-2">
+                                <span>Biaya Admin</span>
+                                <span class="text-white" id="summaryFeeAmount">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: rgba(255,255,255,0.08) !important;">
+                                <span class="fw-bold text-white small">Total Pembayaran</span>
+                                <span class="fw-bold fs-6 text-pink-light font-cyber" id="summaryTotalAmount">Rp 0</span>
+                            </div>
                         </div>
 
                         <p class="text-muted mb-3" style="font-size: 0.78rem;">
@@ -439,6 +484,32 @@
 
             $('#referral_code').on('input', function() {
                 $(this).val($(this).val().toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
+            });
+
+            $('#promo_code').on('input', function() {
+                var cleaned = $(this).val().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+                $(this).val(cleaned);
+                if (appliedPromo && cleaned !== appliedPromo.code) {
+                    var selected = getSelectedItemState();
+                    appliedPromo = null;
+                    $('#removePromoBtn').addClass('d-none');
+                    $('#promo_feedback').addClass('d-none').removeClass('text-success text-danger').html('');
+                    if (selected) {
+                        loadPayment(selected.price);
+                        updateOrderSummary();
+                    }
+                }
+            });
+
+            $('#promo_code').on('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyPromoCode(false);
+                }
+            });
+
+            $(document).on('change', 'input[name=payment_method]', function() {
+                updateOrderSummary();
             });
 
             $('#itemSearchInput').on('input', function() {
@@ -592,8 +663,179 @@
             return "Rp " + ribuan;
         }
 
+        var appliedPromo = null;
+
+        function getSelectedItemState() {
+            var el = $('input[name=item]:checked');
+            if (!el.length) {
+                return null;
+            }
+            return {
+                pid: el.data('pid'),
+                price: Number(el.data('price') || 0),
+                item: el.data('item'),
+                product: el.data('product')
+            };
+        }
+
+        function getEffectivePricing() {
+            var selected = getSelectedItemState();
+            if (!selected) {
+                return null;
+            }
+            var originalPrice = selected.price;
+            var discount = 0;
+            var promoCode = '';
+            if (appliedPromo && String(appliedPromo.pid) === String(selected.pid)) {
+                discount = Number(appliedPromo.discount || 0);
+                promoCode = appliedPromo.code || '';
+            }
+            var payableAmount = Math.max(0, originalPrice - discount);
+            return {
+                pid: selected.pid,
+                originalPrice: originalPrice,
+                discount: discount,
+                promoCode: promoCode,
+                payableAmount: payableAmount
+            };
+        }
+
+        function updateOrderSummary() {
+            var pricing = getEffectivePricing();
+            if (!pricing) {
+                $('#orderSummaryBox').addClass('d-none');
+                return;
+            }
+
+            $('#orderSummaryBox').removeClass('d-none');
+            $('#summaryOriginalPrice').text(rupiah(pricing.originalPrice));
+
+            if (pricing.discount > 0 && pricing.promoCode) {
+                $('#summaryPromoCode').text(pricing.promoCode);
+                $('#summaryDiscountAmount').text('- ' + rupiah(pricing.discount));
+                $('#summaryDiscountRow').removeClass('d-none');
+            } else {
+                $('#summaryDiscountRow').addClass('d-none');
+            }
+
+            var checkedPaymentEl = $('input[name=payment_method]:checked');
+            if (checkedPaymentEl.length) {
+                var flatFee = Number(checkedPaymentEl.data('fee') || 0);
+                var percentFee = Number(checkedPaymentEl.data('feepercent') || 0);
+                var totalFee = Math.round(((pricing.payableAmount * percentFee) / 100) + flatFee);
+                var paymentTotal = Math.round(pricing.payableAmount + totalFee);
+                $('#summaryFeeAmount').text(rupiah(totalFee));
+                $('#summaryTotalAmount').text(rupiah(paymentTotal));
+            } else {
+                $('#summaryFeeAmount').text('-');
+                $('#summaryTotalAmount').text(rupiah(pricing.payableAmount));
+            }
+        }
+
+        function applyPromoCode(silent) {
+            var code = ($('#promo_code').val() || '').trim().toUpperCase();
+            var feedback = $('#promo_feedback');
+            var selected = getSelectedItemState();
+
+            if (!code) {
+                if (appliedPromo) {
+                    removePromoCode();
+                } else if (!silent) {
+                    feedback
+                        .removeClass('d-none text-success')
+                        .addClass('text-danger')
+                        .html('<i class="fa-solid fa-circle-exclamation me-1"></i>Masukkan kode voucher terlebih dahulu.');
+                }
+                return;
+            }
+
+            if (!selected) {
+                if (!silent) {
+                    feedback
+                        .removeClass('d-none text-success')
+                        .addClass('text-danger')
+                        .html('<i class="fa-solid fa-circle-exclamation me-1"></i>Pilih item terlebih dahulu sebelum menggunakan kode voucher.');
+                }
+                return;
+            }
+
+            var $btn = $('#applyPromoBtn');
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+            $.ajax({
+                url: '/api/cek-promo?code=' + encodeURIComponent(code) + '&pid=' + encodeURIComponent(selected.pid),
+                type: 'GET',
+                cache: false,
+                success: function(res) {
+                    $btn.prop('disabled', false).html('Pakai');
+                    if (res && res.success) {
+                        appliedPromo = {
+                            pid: selected.pid,
+                            promo_id: res.promo_id,
+                            code: res.code,
+                            type: res.type,
+                            value: Number(res.value || 0),
+                            original_price: Number(res.original_price || selected.price),
+                            discount: Number(res.discount || 0),
+                            final_price: Number(res.final_price || selected.price),
+                            description: res.description || ''
+                        };
+                        $('#promo_code').val(res.code);
+                        $('#removePromoBtn').removeClass('d-none');
+
+                        var discDetail = res.type === 'percent' ? (' (' + res.value + '%)') : '';
+                        var descHtml = res.description ? (' &mdash; ' + escapeHtml(res.description)) : '';
+                        feedback
+                            .removeClass('d-none text-danger')
+                            .addClass('text-success')
+                            .html('<i class="fa-solid fa-circle-check me-1"></i>Voucher <b>' + escapeHtml(res.code) + '</b> aktif! Hemat <b>' + rupiah(res.discount) + '</b>' + discDetail + descHtml);
+
+                        loadPayment(appliedPromo.final_price);
+                        updateOrderSummary();
+                    } else {
+                        var wasApplied = appliedPromo !== null;
+                        appliedPromo = null;
+                        $('#removePromoBtn').addClass('d-none');
+                        feedback
+                            .removeClass('d-none text-success')
+                            .addClass('text-danger')
+                            .html('<i class="fa-solid fa-circle-exclamation me-1"></i>' + escapeHtml((res && res.message) ? res.message : 'Kode voucher tidak valid.'));
+
+                        if (wasApplied || !silent) {
+                            loadPayment(selected.price);
+                            updateOrderSummary();
+                        }
+                    }
+                },
+                error: function() {
+                    $btn.prop('disabled', false).html('Pakai');
+                    appliedPromo = null;
+                    $('#removePromoBtn').addClass('d-none');
+                    feedback
+                        .removeClass('d-none text-success')
+                        .addClass('text-danger')
+                        .html('<i class="fa-solid fa-circle-exclamation me-1"></i>Gagal memeriksa kode voucher. Silakan coba lagi.');
+                    loadPayment(selected.price);
+                    updateOrderSummary();
+                }
+            });
+        }
+
+        function removePromoCode() {
+            appliedPromo = null;
+            $('#promo_code').val('');
+            $('#removePromoBtn').addClass('d-none');
+            $('#promo_feedback').addClass('d-none').removeClass('text-success text-danger').html('');
+            var selected = getSelectedItemState();
+            if (selected) {
+                loadPayment(selected.price);
+                updateOrderSummary();
+            }
+        }
+
         function loadPayment(price) {
             price = Number(price) || 0;
+            var prevSelectedCode = $('input[name=payment_method]:checked').val() || '';
             $.ajax({
                 url: '/api/payment/channels?amount=' + encodeURIComponent(price),
                 type: 'GET',
@@ -611,6 +853,7 @@
                             '<span class="text-muted small">Belum ada metode pembayaran aktif yang tersedia untuk nominal ini.</span>' +
                             '</div></div>'
                         );
+                        updateOrderSummary();
                         return;
                     }
 
@@ -648,9 +891,10 @@
                         var priceClass = isBalance ? 'fw-bold text-warning text-nowrap' : 'fw-bold text-pink-light text-nowrap';
 
                         var codeAttr = escapeHtml(ch.code);
+                        var isPrevSelected = prevSelectedCode !== '' && prevSelectedCode === ch.code && !insufficientBalance;
                         var templates =
                             '<div class="' + colClass + '">' +
-                            '<input type="radio" class="btn-check" name="payment_method" id="btn-' + codeAttr + '" value="' + codeAttr + '" autocomplete="off" data-fee="' + flatFee + '" data-feepercent="' + percentFee + '" data-mode="' + escapeHtml(mode) + '"' + (insufficientBalance ? ' disabled' : '') + '>' +
+                            '<input type="radio" class="btn-check" name="payment_method" id="btn-' + codeAttr + '" value="' + codeAttr + '" autocomplete="off" data-fee="' + flatFee + '" data-feepercent="' + percentFee + '" data-mode="' + escapeHtml(mode) + '"' + (insufficientBalance ? ' disabled' : '') + (isPrevSelected ? ' checked' : '') + '>' +
                             '<label class="btn cyber-payment-label w-100 d-flex align-items-center justify-content-between gap-2' + labelExtraClass + '" for="btn-' + codeAttr + '">' +
                             '<div class="d-flex align-items-center gap-2 text-start">' +
                             '<span class="' + logoBoxClass + '">' + logoHtml + '</span>' +
@@ -664,23 +908,31 @@
 
                         $('#RowPayment').append(templates);
                     });
+
+                    updateOrderSummary();
                 },
                 error: function() {
                     $(".preloader").hide(100);
                     $('#RowPayment').html(
                         '<div class="col-12 text-center py-3 text-danger small">Gagal memuat metode pembayaran. Silakan coba lagi.</div>'
                     );
+                    updateOrderSummary();
                 }
             });
         }
 
         function selectedProduct(peller) {
-            var price = $(peller).data('price');
-            var pid = $(peller).data('pid');
-            var item = $(peller).data('item');
+            var price = Number($(peller).data('price') || 0);
             $(".preloader").show(100);
             $('#RowPayment').html('<div class="col-12 text-center py-3 text-muted small"><i class="fa fa-spinner fa-spin text-pink me-2"></i>Memuat metode pembayaran...</div>');
-            loadPayment(price);
+
+            var enteredPromo = ($('#promo_code').val() || '').trim().toUpperCase();
+            if (enteredPromo !== '' && appliedPromo !== null) {
+                applyPromoCode(false);
+            } else {
+                loadPayment(price);
+                updateOrderSummary();
+            }
         }
 
         function checkUsername() {
@@ -742,11 +994,27 @@
             var payment = checkedPaymentEl.length ? (checkedPaymentEl.val() || checkedPaymentEl.attr('id').replace('btn-', '')) : undefined;
             var phone = $('#phone').val();
             var product = $('input[name=item]:checked').data('product');
-            var price = Number($('input[name=item]:checked').data('price') || 0);
+            var originalPrice = Number($('input[name=item]:checked').data('price') || 0);
+
+            var rawPromoInput = ($('#promo_code').val() || '').trim().toUpperCase();
+            if (rawPromoInput !== '' && (!appliedPromo || appliedPromo.code !== rawPromoInput || String(appliedPromo.pid) !== String(pid))) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Validasi Kode Voucher',
+                    text: 'Silakan klik tombol "Pakai" untuk memvalidasi kode voucher terlebih dahulu, atau kosongkan kolom voucher.',
+                    background: '#13131d',
+                    color: '#fff',
+                    confirmButtonColor: '#ff2a85'
+                });
+                return;
+            }
+
+            var discountAmount = (appliedPromo && String(appliedPromo.pid) === String(pid)) ? Number(appliedPromo.discount || 0) : 0;
+            var payableAmount = Math.max(0, originalPrice - discountAmount);
             var flatFee = Number(checkedPaymentEl.data('fee') || 0);
             var percentFee = Number(checkedPaymentEl.data('feepercent') || 0);
-            var totalFee = Math.round(((price * percentFee) / 100) + flatFee);
-            var paymentTotal = Math.round(price + totalFee);
+            var totalFee = Math.round(((payableAmount * percentFee) / 100) + flatFee);
+            var paymentTotal = Math.round(payableAmount + totalFee);
 
             var errors = 0;
             var getdata = $('[name="data[]"]').map(function(index, elem) {
@@ -796,12 +1064,14 @@
                 'pid': pid,
                 'item': item,
                 'payment_method': payment,
-                'price': price,
-                'amount': price,
+                'price': originalPrice,
+                'discount': discountAmount,
+                'amount': payableAmount,
                 'fee': totalFee,
                 'total': paymentTotal,
                 'phone': phone,
                 'data': getdata,
+                'promo_code': (appliedPromo && String(appliedPromo.pid) === String(pid)) ? appliedPromo.code : '',
                 'referral_code': ($('#referral_code').val() || '').trim().toUpperCase()
             };
 

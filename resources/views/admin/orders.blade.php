@@ -64,6 +64,12 @@
                                                 <small class="text-muted d-block">Order Status</small>
                                                 <span class="badge bg-secondary">{{ $or->order_status }}</span>
                                             </div>
+                                            @if (!empty($or->promo_code))
+                                                <div class="col-6">
+                                                    <small class="text-muted d-block">Voucher Promo</small>
+                                                    <span class="fw-bold" style="color: #75b798;">{{ $or->promo_code }} (-{{ rupiah((int) ($or->discount_amount ?? 0)) }})</span>
+                                                </div>
+                                            @endif
                                             @if (!empty($or->referral_code))
                                                 <div class="col-6">
                                                     <small class="text-muted d-block">Referral Code</small>

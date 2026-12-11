@@ -85,7 +85,10 @@ class ReferralService
             ? $service->effectiveReferralCommissionValue()
             : Services::DEFAULT_REFERRAL_PERCENTAGE;
 
-        $orderAmount = (int) ($product?->price ?? max(0, (int) $order->total - (int) $order->fee));
+        $netItemAmount = max(0, (int) $order->total - (int) $order->fee);
+        $orderAmount = ((int) ($order->discount_amount ?? 0) > 0)
+            ? $netItemAmount
+            : (int) ($product?->price ?? $netItemAmount);
         $commissionAmount = $service
             ? $service->calculateReferralCommission($orderAmount)
             : (int) max(0, round($orderAmount * ($commissionValue / 100)));

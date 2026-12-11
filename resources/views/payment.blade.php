@@ -14,6 +14,8 @@
             || str_starts_with((string) $order->reference, 'TDYWALLET')
             || ($paymentGateway && $paymentGateway->isBalance());
         $itemSubtotal = max(0, (int) $order->total - (int) $order->fee);
+        $discountAmount = max(0, (int) ($order->discount_amount ?? 0));
+        $originalSubtotal = $itemSubtotal + $discountAmount;
     @endphp
     <input type="hidden" id="codegame" value="{{ $valgame }}">
     <input type="hidden" id="data_0" value="{{ @$dd[0] }}">
@@ -86,6 +88,12 @@
                                             <td class="text-muted small py-2">Status Pesanan</td>
                                             <td class="text-end py-2">{!! badgeStatusOrder($order->order_status) !!}</td>
                                         </tr>
+                                        @if (!empty($order->promo_code))
+                                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                                <td class="text-muted small py-2">Kode Voucher</td>
+                                                <td class="text-end py-2 fw-bold" style="color: #75b798;">{{ $order->promo_code }}</td>
+                                            </tr>
+                                        @endif
                                         @if (!empty($order->referral_code))
                                             <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                                 <td class="text-muted small py-2">Kode Referral</td>
@@ -106,8 +114,14 @@
                                 </h6>
                                 <div class="d-flex justify-content-between small text-muted mb-1">
                                     <span>Harga Produk</span>
-                                    <span class="text-white">{{ rupiah($itemSubtotal) }}</span>
+                                    <span class="text-white">{{ rupiah($originalSubtotal) }}</span>
                                 </div>
+                                @if ($discountAmount > 0)
+                                    <div class="d-flex justify-content-between small mb-1" style="color: #75b798;">
+                                        <span>Diskon Voucher ({{ $order->promo_code }})</span>
+                                        <span class="fw-semibold">- {{ rupiah($discountAmount) }}</span>
+                                    </div>
+                                @endif
                                 <div class="d-flex justify-content-between small text-muted mb-2">
                                     <span>Biaya Merchant</span>
                                     <span class="text-white">{{ rupiah($order->fee) }}</span>

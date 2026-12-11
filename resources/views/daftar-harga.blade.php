@@ -41,19 +41,23 @@
                             @foreach ($products as $product)
                                 <tr>
                                     <td class="fw-semibold text-white">{{ $product->item }}</td>
-                                    <td class="text-muted">{{ $product->service->name }}</td>
+                                    <td class="text-muted">{{ $product->service?->name ?? '-' }}</td>
                                     <td class="fw-bold text-white">{{ rupiah($product->price) }}</td>
                                     <td class="fw-bold text-pink-light">{{ rupiah($product->effectiveResellerPrice()) }}</td>
                                     <td>
                                         <span class="badge rounded-pill bg-primary px-3 py-1">Aktif</span>
                                     </td>
                                     <td>
-                                        <button class="btn btn-sm btn-primary px-3"
-                                            onclick="window.location.href='/order/{{ $product->service->slug }}'">
-                                            <i class="fa-solid fa-cart-shopping me-1"></i> Beli
-                                        </button>
+                                        @if ($product->service?->slug)
+                                            <button class="btn btn-sm btn-primary px-3"
+                                                onclick="window.location.href='/order/{{ $product->service->slug }}'">
+                                                <i class="fa-solid fa-cart-shopping me-1"></i> Beli
+                                            </button>
+                                        @else
+                                            <span class="text-muted small">-</span>
+                                        @endif
                                     </td>
-                                    <td class="small text-muted">{{ $product->created_at->diffForHumans() }}</td>
+                                    <td class="small text-muted">{{ $product->updated_at?->diffForHumans() ?? $product->created_at?->diffForHumans() ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
