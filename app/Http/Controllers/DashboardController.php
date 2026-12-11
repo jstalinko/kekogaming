@@ -89,14 +89,106 @@ class DashboardController extends Controller
     }
     public function userLevelChange(Request $request)
     {
-        $level = $request->s;
+        $action = strtolower(trim((string) $request->s));
         $id = $request->id;
+        $allowedLevels = ['user', 'reseller', 'admin', 'banned'];
+
+        if (!in_array($action, array_merge($allowedLevels, ['delete']), true)) {
+            return redirect('/adminpanel/users')->with('error', 'Aksi atau level user tidak valid.');
+        }
 
         $mod = User::find($id);
-        $mod->level = $level;
+        if (!$mod) {
+            return redirect('/adminpanel/users')->with('error', 'User tidak ditemukan.');
+        }
+
+        if ((int) $mod->id === (int) auth()->id()) {
+            if ($action === 'delete') {
+                return redirect('/adminpanel/users')->with('error', 'Tidak dapat menghapus akun Anda sendiri.');
+            }
+            if ($action !== 'admin') {
+                return redirect('/adminpanel/users')->with('error', 'Tidak dapat mengubah level akun Anda sendiri.');
+            }
+        }
+
+        if ($action === 'delete') {
+            $mod->delete();
+            return redirect('/adminpanel/users')->with('success', 'User berhasil dihapus');
+        }
+
+        $mod->level = $action;
         $mod->save();
 
-        return redirect('/adminpanel/users')->with('success' , 'Level user berhasil diubah');
+        return redirect('/adminpanel/users')->with('success', 'Level user berhasil diubah');
+    }
+
+    public function userBulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|string|in:user,reseller,admin,banned,delete',
+            'user_ids' => 'required|array|min:1',
+            'user_ids.*' => 'integer',
+        ], [
+            'user_ids.required' => 'Pilih minimal satu user terlebih dahulu.',
+            'user_ids.min' => 'Pilih minimal satu user terlebih dahulu.',
+            'action.required' => 'Pilih aksi yang akan dijalankan.',
+            'action.in' => 'Aksi atau level tujuan tidak valid.',
+        ]);
+
+        $action = $validated['action'];
+        $rawIds = array_values(array_unique(array_map('intval', $validated['user_ids'])));
+        $currentAdminId = (int) auth()->id();
+
+        $skippedSelf = false;
+        if (in_array($currentAdminId, $rawIds, true) && ($action === 'delete' || $action !== 'admin')) {
+            $rawIds = array_values(array_filter($rawIds, fn (int $id) => $id !== $currentAdminId));
+            $skippedSelf = true;
+        }
+
+        if (empty($rawIds)) {
+            $message = $skippedSelf
+                ? ($action === 'delete'
+                    ? 'Tidak dapat menghapus akun Anda sendiri.'
+                    : 'Tidak dapat mengubah level akun Anda sendiri.')
+                : 'Tidak ada user valid yang dipilih.';
+
+            return redirect('/adminpanel/users')->with('error', $message);
+        }
+
+        $existingIds = User::whereIn('id', $rawIds)->pluck('id')->all();
+        if (empty($existingIds)) {
+            return redirect('/adminpanel/users')->with('error', 'User yang dipilih tidak ditemukan.');
+        }
+
+        if ($action === 'delete') {
+            $deletedCount = User::whereIn('id', $existingIds)->delete();
+            $message = $deletedCount . ' user berhasil dihapus.';
+            if ($skippedSelf) {
+                $message .= ' (Akun Anda sendiri dilewati)';
+            }
+
+            return redirect('/adminpanel/users')->with('success', $message);
+        }
+
+        $updatedCount = User::whereIn('id', $existingIds)->update([
+            'level' => $action,
+            'updated_at' => now(),
+        ]);
+
+        $levelLabels = [
+            'user' => 'USER',
+            'reseller' => 'RESELLER',
+            'admin' => 'ADMIN',
+            'banned' => 'BANNED',
+        ];
+        $label = $levelLabels[$action] ?? strtoupper($action);
+
+        $message = $updatedCount . ' user berhasil dipindahkan ke level ' . $label . '.';
+        if ($skippedSelf) {
+            $message .= ' (Akun Anda sendiri dilewati)';
+        }
+
+        return redirect('/adminpanel/users')->with('success', $message);
     }
 
 

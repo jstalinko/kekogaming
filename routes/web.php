@@ -108,6 +108,7 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     Route::post('/products/{id}/edit' ,[ProductsController::class , 'update'] );
     Route::post('/products/add', [ProductsController::class, 'store']);
     Route::post('/products/deletecat' , [ProductsController::class , 'destroyCat']);
+    Route::post('/products/bulk-delete', [ProductsController::class, 'destroyBulk'])->name('adminpanel.products.bulk_delete');
     
     
     Route::get('/orders/status', [OrdersController::class, 'changeStatus']);
@@ -121,6 +122,7 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     Route::get('/posts/{id}/delete' , [DashboardController::class , 'deletePost']);
     
     Route::get('/users/level' , [DashboardController::class , 'userLevelChange']);
+    Route::post('/users/bulk-action', [DashboardController::class, 'userBulkAction'])->name('adminpanel.users.bulk');
     Route::get('/referrals', [ReferralController::class, 'adminIndex'])->name('adminpanel.referrals');
     Route::post('/referrals/withdrawals/{id}/approve', [ReferralController::class, 'adminApproveWithdrawal'])->name('adminpanel.referrals.approve');
     Route::post('/referrals/withdrawals/{id}/reject', [ReferralController::class, 'adminRejectWithdrawal'])->name('adminpanel.referrals.reject');

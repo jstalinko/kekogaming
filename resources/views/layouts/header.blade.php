@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
         $webSetting = \App\Models\Settings::first();
+        $hasStreamingServices = \App\Models\Services::active()->where('category', 'lainnya')->exists();
     @endphp
     @if ($webSetting && $webSetting->web_title != null)
         @if (Request::is('order/*'))
@@ -100,17 +101,19 @@
                             <i class="fa-solid fa-tags"></i> Daftar Harga
                         </a>
                     </li>
-                    <li class="nav-item">
-                        @if (!Request::is('/'))
-                            <a href="{{ url('/#lainnya') }}" class="nav-link navx">
-                                <i class="fa-solid fa-tv"></i> Streaming
-                            </a>
-                        @else
-                            <a href="#lainnya" data-bs-toggle="collapse" data-bs-target="#lainnya" class="nav-link navx">
-                                <i class="fa-solid fa-tv"></i> Streaming
-                            </a>
-                        @endif
-                    </li>
+                    @if ($hasStreamingServices)
+                        <li class="nav-item">
+                            @if (!Request::is('/'))
+                                <a href="{{ url('/#lainnya') }}" class="nav-link navx">
+                                    <i class="fa-solid fa-tv"></i> Streaming
+                                </a>
+                            @else
+                                <a href="#lainnya" data-bs-toggle="collapse" data-bs-target="#lainnya" class="nav-link navx">
+                                    <i class="fa-solid fa-tv"></i> Streaming
+                                </a>
+                            @endif
+                        </li>
+                    @endif
                 </ul>
             </div>
 
@@ -161,19 +164,21 @@
                     <span>Game</span>
                 </a>
             </li>
-            <li class="nav-item">
-                @if (!Request::is('/'))
-                    <a class="nav-link" href="{{ url('/#lainnya') }}">
-                        <i class="fa-solid fa-tv"></i>
-                        <span>Streaming</span>
-                    </a>
-                @else
-                    <a class="nav-link" href="#lainnya" data-bs-toggle="collapse" data-bs-target="#lainnya">
-                        <i class="fa-solid fa-tv"></i>
-                        <span>Streaming</span>
-                    </a>
-                @endif
-            </li>
+            @if ($hasStreamingServices)
+                <li class="nav-item">
+                    @if (!Request::is('/'))
+                        <a class="nav-link" href="{{ url('/#lainnya') }}">
+                            <i class="fa-solid fa-tv"></i>
+                            <span>Streaming</span>
+                        </a>
+                    @else
+                        <a class="nav-link" href="#lainnya" data-bs-toggle="collapse" data-bs-target="#lainnya">
+                            <i class="fa-solid fa-tv"></i>
+                            <span>Streaming</span>
+                        </a>
+                    @endif
+                </li>
+            @endif
             <li class="nav-item">
                 <a class="nav-link {{ Request::is('cek-pesanan*') ? 'active' : '' }}" href="{{ url('/cek-pesanan') }}">
                     <i class="fa-solid fa-receipt"></i>

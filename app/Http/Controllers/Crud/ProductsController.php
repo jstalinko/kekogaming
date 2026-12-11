@@ -575,6 +575,31 @@ class ProductsController extends Controller
         return redirect('/adminpanel/products')->with('success' , 'All products deleted successfully.');
     }
 
+    public function destroyBulk(Request $request)
+    {
+        $validated = $request->validate([
+            'product_ids' => 'required|array|min:1',
+            'product_ids.*' => 'integer',
+            'service_id' => 'nullable|integer',
+        ], [
+            'product_ids.required' => 'Pilih minimal satu produk terlebih dahulu.',
+            'product_ids.min' => 'Pilih minimal satu produk terlebih dahulu.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['product_ids'])));
+        $redirectUrl = '/adminpanel/products';
+        if (!empty($validated['service_id'])) {
+            $redirectUrl .= '?service_id=' . (int) $validated['service_id'];
+        }
+
+        $deletedCount = Products::whereIn('id', $ids)->delete();
+        if ($deletedCount === 0) {
+            return redirect($redirectUrl)->with('error', 'Produk yang dipilih tidak ditemukan.');
+        }
+
+        return redirect($redirectUrl)->with('success', $deletedCount . ' produk berhasil dihapus.');
+    }
+
     /**
      * Export fetched VIPayment API products to CSV or Excel (.xlsx).
      *

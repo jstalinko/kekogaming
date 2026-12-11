@@ -93,45 +93,52 @@
 
         <!-- Interactive Category Pills & Quick Filter -->
         @php
-            $categories = \App\Models\Services::CATEGORIES;
             $groupedServices = $products->groupBy('category');
+            $visibleCategories = [];
+            foreach (\App\Models\Services::CATEGORIES as $catKey => $catMeta) {
+                if ($groupedServices->get($catKey, collect())->isNotEmpty()) {
+                    $visibleCategories[$catKey] = $catMeta;
+                }
+            }
         @endphp
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-3 mb-3">
-            <div class="cyber-category-pills flex-wrap" role="tablist">
-                @foreach ($categories as $catKey => $catMeta)
-                    <button type="button"
-                        class="cyber-pill-btn {{ $loop->first ? 'active' : '' }}"
-                        data-cat-target="{{ $catKey }}"
-                        onclick="switchCyberTab(this, '{{ $catKey }}')">
-                        <i class="fa-solid {{ $catMeta['icon'] }}"></i> {{ $catMeta['label'] }}
-                    </button>
-                @endforeach
-                <button type="button" class="cyber-pill-btn" data-cat-target="all" onclick="switchCyberTab(this, 'all')">
-                    <i class="fa-solid fa-layer-group"></i> Semua
-                </button>
-            </div>
+        @if (count($visibleCategories) > 0)
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-3 mb-3">
+                <div class="cyber-category-pills flex-wrap" role="tablist">
+                    @foreach ($visibleCategories as $catKey => $catMeta)
+                        <button type="button"
+                            class="cyber-pill-btn {{ $loop->first ? 'active' : '' }}"
+                            data-cat-target="{{ $catKey }}"
+                            onclick="switchCyberTab(this, '{{ $catKey }}')">
+                            <i class="fa-solid {{ $catMeta['icon'] }}"></i> {{ $catMeta['label'] }}
+                        </button>
+                    @endforeach
+                    @if (count($visibleCategories) > 1)
+                        <button type="button" class="cyber-pill-btn" data-cat-target="all" onclick="switchCyberTab(this, 'all')">
+                            <i class="fa-solid fa-layer-group"></i> Semua
+                        </button>
+                    @endif
+                </div>
 
-            <div style="min-width: 240px;">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text"><i class="fa-solid fa-filter"></i></span>
-                    <input type="text" id="instantGameFilter" class="form-control" placeholder="Filter cepat nama layanan..." oninput="filterGamesGrid(this.value)">
+                <div style="min-width: 240px;">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="fa-solid fa-filter"></i></span>
+                        <input type="text" id="instantGameFilter" class="form-control" placeholder="Filter cepat nama layanan..." oninput="filterGamesGrid(this.value)">
+                    </div>
                 </div>
             </div>
-        </div>
 
-        @foreach ($categories as $catKey => $catMeta)
-            @php
-                $catServices = $groupedServices->get($catKey, collect());
-            @endphp
-            <div class="collapse {{ $loop->first ? 'show' : '' }} cyber-cat-section mb-4"
-                id="{{ $catKey }}"
-                data-has-items="{{ $catServices->isNotEmpty() ? '1' : '0' }}">
-                <div class="cyber-section-title">
-                    <span class="cyber-accent-bar"></span>
-                    <i class="fa-solid {{ $catMeta['icon'] }}"></i>
-                    <span>{{ $catMeta['label'] }}</span>
-                </div>
-                @if ($catServices->isNotEmpty())
+            @foreach ($visibleCategories as $catKey => $catMeta)
+                @php
+                    $catServices = $groupedServices->get($catKey, collect());
+                @endphp
+                <div class="collapse {{ $loop->first ? 'show' : '' }} cyber-cat-section mb-4"
+                    id="{{ $catKey }}"
+                    data-has-items="1">
+                    <div class="cyber-section-title">
+                        <span class="cyber-accent-bar"></span>
+                        <i class="fa-solid {{ $catMeta['icon'] }}"></i>
+                        <span>{{ $catMeta['label'] }}</span>
+                    </div>
                     <div class="row g-2 g-md-3">
                         @foreach ($catServices as $game)
                             <div class="col-lg-2 col-md-3 col-4 cyber-game-col" data-title="{{ strtolower($game->name) }}">
@@ -149,13 +156,13 @@
                             </div>
                         @endforeach
                     </div>
-                @else
-                    <div class="text-center py-4 rounded-3" style="background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 42, 133, 0.25);">
-                        <p class="text-muted small mb-0">Belum ada layanan untuk kategori {{ $catMeta['label'] }}.</p>
-                    </div>
-                @endif
+                </div>
+            @endforeach
+        @else
+            <div class="text-center py-5 mb-4 rounded-3" style="background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 42, 133, 0.25);">
+                <p class="text-muted small mb-0">Belum ada layanan yang tersedia saat ini.</p>
             </div>
-        @endforeach
+        @endif
 
         <!-- Artikel & Berita Terbaru (Xcashshop Style Blog Section) -->
         @php
@@ -260,8 +267,13 @@
                 });
             } else {
                 var activeBtn = $('.cyber-pill-btn.active');
-                var activeTarget = activeBtn.data('cat-target') || 'game';
-                switchCyberTab(activeBtn[0], activeTarget);
+                if (!activeBtn.length) {
+                    activeBtn = $('.cyber-pill-btn').first();
+                }
+                if (activeBtn.length) {
+                    var activeTarget = activeBtn.data('cat-target');
+                    switchCyberTab(activeBtn[0], activeTarget);
+                }
             }
         }
 
