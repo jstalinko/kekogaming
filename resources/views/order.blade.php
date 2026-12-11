@@ -1,6 +1,97 @@
 @extends('layouts.app')
 
 @section('content')
+    <style>
+        @keyframes balancePulseGlow {
+            0%, 100% {
+                border-color: rgba(255, 193, 7, 0.85);
+                box-shadow: 0 0 12px rgba(255, 193, 7, 0.35), 0 0 22px rgba(255, 42, 133, 0.2);
+            }
+            50% {
+                border-color: rgba(255, 42, 133, 0.95);
+                box-shadow: 0 0 20px rgba(255, 193, 7, 0.65), 0 0 32px rgba(255, 42, 133, 0.45);
+            }
+        }
+
+        @keyframes balanceStarBlink {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1) rotate(0deg);
+                filter: drop-shadow(0 0 6px rgba(255, 193, 7, 0.9));
+            }
+            50% {
+                opacity: 0.4;
+                transform: scale(1.22) rotate(12deg);
+                filter: drop-shadow(0 0 10px rgba(255, 224, 102, 1));
+            }
+        }
+
+        @keyframes balanceShimmer {
+            0% {
+                transform: translateX(-120%) skewX(-20deg);
+            }
+            100% {
+                transform: translateX(260%) skewX(-20deg);
+            }
+        }
+
+        .cyber-payment-balance {
+            background: linear-gradient(135deg, rgba(255, 193, 7, 0.16) 0%, rgba(255, 42, 133, 0.18) 55%, rgba(22, 22, 36, 0.98) 100%) !important;
+            border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+            animation: balancePulseGlow 2s ease-in-out infinite;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cyber-payment-balance::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 38%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 224, 102, 0.16), transparent);
+            animation: balanceShimmer 3.2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .cyber-payment-balance:hover {
+            background: linear-gradient(135deg, rgba(255, 193, 7, 0.24) 0%, rgba(255, 42, 133, 0.26) 55%, rgba(26, 26, 44, 0.98) 100%) !important;
+            border-color: #ffd54f !important;
+        }
+
+        .btn-check:checked + .cyber-payment-balance {
+            background: linear-gradient(135deg, rgba(255, 193, 7, 0.3) 0%, rgba(255, 42, 133, 0.32) 60%, rgba(24, 24, 38, 0.98) 100%) !important;
+            border-color: #ffd54f !important;
+            box-shadow: 0 0 24px rgba(255, 193, 7, 0.6), inset 0 0 0 1px #ffd54f !important;
+        }
+
+        .cyber-payment-balance .pay-logo-box-balance {
+            background: linear-gradient(135deg, #ffc107 0%, #ff2a85 100%) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 12px rgba(255, 193, 7, 0.45);
+        }
+
+        .balance-star-blink {
+            color: #ffd54f;
+            animation: balanceStarBlink 1.3s ease-in-out infinite;
+        }
+
+        .balance-highlight-badge {
+            background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+            color: #141420;
+            font-size: 0.64rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 0 10px rgba(255, 193, 7, 0.45);
+        }
+    </style>
+
     <div class="container">
         <div class="row g-4">
             <!-- Left Column: Game Info Card (Sticky on Desktop) -->
@@ -535,31 +626,40 @@
                         var insufficientBalance = isBalance && userBalance < paymentTotal;
 
                         var badgeLabel = isBalance
-                            ? 'Saldo Anda: ' + rupiah(userBalance)
+                            ? 'Saldo Anda: <strong class="text-warning">' + rupiah(userBalance) + '</strong>'
                             : (isManual ? 'Manual Transfer • ' + escapeHtml(ch.group || 'Manual') : 'Otomatis • ' + escapeHtml(ch.group || 'TriPay'));
 
                         var logoHtml = ch.icon_url
                             ? '<img src="' + escapeHtml(ch.icon_url) + '" alt="' + escapeHtml(ch.name) + '">'
-                            : '<i class="fa-solid ' + (isBalance ? 'fa-wallet' : (isManual ? 'fa-building-columns' : 'fa-bolt')) + ' text-pink"></i>';
+                            : '<i class="fa-solid ' + (isBalance ? 'fa-wallet text-white' : (isManual ? 'fa-building-columns text-pink' : 'fa-bolt text-pink')) + '"></i>';
+
+                        var titleHtml = isBalance
+                            ? '<div class="d-flex align-items-center flex-wrap gap-1"><i class="fa-solid fa-star balance-star-blink"></i><span class="fw-bold text-white" style="font-size:0.88rem;">' + escapeHtml(ch.name) + '</span><span class="balance-highlight-badge"><i class="fa-solid fa-star"></i> INSTAN &amp; BEBAS ADMIN</span></div>'
+                            : '<div class="fw-bold text-white" style="font-size:0.82rem;">' + escapeHtml(ch.name) + '</div>';
 
                         var extraNote = '';
                         if (insufficientBalance) {
-                            extraNote = '<small class="text-danger d-block" style="font-size:0.68rem;">Saldo tidak cukup — <a href="/saldo/deposit" class="text-pink-light text-decoration-underline">Top up saldo</a></small>';
+                            extraNote = '<small class="text-danger d-block mt-1" style="font-size:0.7rem;">Saldo tidak cukup — <a href="/saldo/deposit" class="text-warning fw-semibold text-decoration-underline">Top up saldo sekarang</a></small>';
                         }
+
+                        var colClass = isBalance ? 'col-12' : 'col-md-6';
+                        var labelExtraClass = (isBalance ? ' cyber-payment-balance' : '') + (insufficientBalance ? ' opacity-75' : '');
+                        var logoBoxClass = 'pay-logo-box d-inline-flex align-items-center justify-content-center' + (isBalance ? ' pay-logo-box-balance' : '');
+                        var priceClass = isBalance ? 'fw-bold text-warning text-nowrap' : 'fw-bold text-pink-light text-nowrap';
 
                         var codeAttr = escapeHtml(ch.code);
                         var templates =
-                            '<div class="col-md-6">' +
+                            '<div class="' + colClass + '">' +
                             '<input type="radio" class="btn-check" name="payment_method" id="btn-' + codeAttr + '" value="' + codeAttr + '" autocomplete="off" data-fee="' + flatFee + '" data-feepercent="' + percentFee + '" data-mode="' + escapeHtml(mode) + '"' + (insufficientBalance ? ' disabled' : '') + '>' +
-                            '<label class="btn cyber-payment-label w-100 d-flex align-items-center justify-content-between gap-2' + (insufficientBalance ? ' opacity-50' : '') + '" for="btn-' + codeAttr + '">' +
+                            '<label class="btn cyber-payment-label w-100 d-flex align-items-center justify-content-between gap-2' + labelExtraClass + '" for="btn-' + codeAttr + '">' +
                             '<div class="d-flex align-items-center gap-2 text-start">' +
-                            '<span class="pay-logo-box d-inline-flex align-items-center justify-content-center">' + logoHtml + '</span>' +
-                            '<div><div class="fw-bold text-white" style="font-size:0.82rem;">' + escapeHtml(ch.name) + '</div>' +
-                            '<small class="text-muted d-block" style="font-size:0.7rem;">' + badgeLabel + '</small>' +
+                            '<span class="' + logoBoxClass + '">' + logoHtml + '</span>' +
+                            '<div>' + titleHtml +
+                            '<small class="text-muted d-block" style="font-size:0.72rem;">' + badgeLabel + '</small>' +
                             extraNote +
                             '</div>' +
                             '</div>' +
-                            '<span class="fw-bold text-pink-light text-nowrap" style="font-size:0.86rem;">' + rupiah(paymentTotal) + '</span>' +
+                            '<span class="' + priceClass + '" style="font-size:' + (isBalance ? '0.94rem' : '0.86rem') + ';">' + rupiah(paymentTotal) + '</span>' +
                             '</label></div>';
 
                         $('#RowPayment').append(templates);
