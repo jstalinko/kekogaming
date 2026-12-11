@@ -125,7 +125,7 @@ class VipaymentController extends Controller
         }
 
         try {
-            $http = new \GuzzleHttp\Client(['timeout' => 30]);
+            $http = new \GuzzleHttp\Client(['timeout' => 60]);
             $response = $http->post($this->VIP_URL . $endPoint, [
                 'form_params' => $formParams,
             ]);

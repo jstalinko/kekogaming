@@ -13,60 +13,23 @@
                 <span class="cyber-step-number"><i class="fa-solid fa-bolt"></i></span>
                 <div>
                     <h5 class="cyber-step-title">Get API Product</h5>
-                    <small class="text-muted" style="font-size: 0.78rem;">Tarik daftar layanan dari API VIPayment, lihat tabel harga & status, lalu export ke CSV / Excel atau simpan ke database</small>
-                </div>
-            </div>
-            <button class="btn btn-sm btn-outline-danger rounded-pill px-3" type="button" data-bs-toggle="collapse" data-bs-target="#vipDocsCollapse" aria-expanded="false">
-                <i class="fa-solid fa-book me-1"></i> Referensi Filter API
-            </button>
-        </div>
-
-        <div class="collapse" id="vipDocsCollapse">
-            <div class="px-3 px-md-4 pt-3">
-                <div class="p-3 rounded-3 small" style="background: rgba(255, 42, 133, 0.07); border: 1px solid rgba(255, 42, 133, 0.25);">
-                    <div class="fw-semibold text-white mb-2">
-                        <i class="fa-solid fa-circle-info text-pink me-1"></i> Referensi Parameter VIPayment API (<code>ahmdaka06/vipayment-php</code>)
-                    </div>
-                    <ul class="mb-0 text-light ps-3">
-                        <li><strong>Game &amp; Streaming</strong> (<code>game-feature</code>): <code>filter_type</code> = <code>game</code> atau <code>status</code> | contoh <code>filter_value</code>: <code>Mobile Legends A</code>, <code>available</code></li>
-                        <li><strong>Prepaid</strong> (<code>prepaid</code>): <code>filter_type</code> = <code>type</code> atau <code>brand</code> | contoh <code>filter_value</code>: <code>pulsa-reguler</code>, <code>paket-internet</code>, <code>TELKOMSEL</code></li>
-                        <li><strong>Postpaid</strong> (<code>postpaid</code>): <code>filter_type</code> = <code>type</code> atau <code>brand</code> | contoh <code>filter_value</code>: <code>pascabayar</code>, <code>PLN PASCABAYAR</code></li>
-                        <li><strong>Social Media</strong> (<code>social-media</code>): <code>filter_type</code> = <code>category</code> atau <code>status</code> | kosongkan filter untuk semua layanan</li>
-                    </ul>
+                    <small class="text-muted" style="font-size: 0.78rem;">Tarik semua produk dari API VIPayment berdasarkan kategori, filter manual berdasarkan game / product_name &amp; status di tabel, lalu export ke CSV / Excel atau simpan ke database</small>
                 </div>
             </div>
         </div>
 
         <div class="card-body p-3 p-md-4">
             <div class="row g-3 mb-3">
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label for="kategori" class="form-label small fw-semibold text-light">Kategori</label>
-                    <select name="kategori" id="kategori" class="form-select" onchange="updateFilterPlaceholder()">
+                    <select name="kategori" id="kategori" class="form-select">
                         <option value="game-streaming">Game &amp; Streaming</option>
                         <option value="prepaid">Prepaid</option>
                         <option value="postpaid">Postpaid</option>
                         <option value="sosmed">Social Media</option>
                     </select>
                 </div>
-                <div class="col-md-4">
-                    <label for="filter_type" class="form-label small fw-semibold text-light">Filter Type</label>
-                    <select name="filter_type" id="filter_type" class="form-select">
-                        <option value="">Semua (Tanpa Filter)</option>
-                        <option value="brand">BRAND</option>
-                        <option value="type">TYPE</option>
-                        <option value="game">GAME</option>
-                        <option value="category">CATEGORY</option>
-                        <option value="status">STATUS</option>
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label for="filter_value" class="form-label small fw-semibold text-light">Filter Value</label>
-                    <input type="text" name="filter_value" id="filter_value" class="form-control" placeholder="Kosongkan untuk semua, misal: Mobile Legends A">
-                </div>
-            </div>
-
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label for="price_tier" class="form-label small fw-semibold text-light">Tier Cost Price (API)</label>
                     <select id="price_tier" class="form-select" onchange="recalculateAndRender()">
                         <option value="special" selected>Special (Default)</option>
@@ -74,21 +37,24 @@
                         <option value="basic">Basic</option>
                     </select>
                 </div>
-                <div class="col-md-3">
+            </div>
+
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
                     <label for="harga" class="form-label small fw-semibold text-light">Markup Price (%)</label>
                     <div class="input-group">
                         <input type="number" step="any" name="harga" id="harga" class="form-control" placeholder="Contoh: 10" oninput="recalculateAndRender()">
                         <span class="input-group-text">+%</span>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label for="reseller_markup" class="form-label small fw-semibold text-light">Markup Reseller (%)</label>
                     <div class="input-group">
                         <input type="number" step="any" name="reseller_markup" id="reseller_markup" class="form-control" placeholder="Kosong = Price - 5%" oninput="recalculateAndRender()">
                         <span class="input-group-text">+%</span>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <button type="button" id="btnGetApi" class="btn btn-primary w-100 py-2" onclick="getProductApi(this)">
                         <i class="fa-solid fa-cloud-arrow-down me-1"></i> Get Product from API
                     </button>
@@ -104,38 +70,66 @@
                 <span class="cyber-step-number"><i class="fa-solid fa-table-list"></i></span>
                 <div>
                     <h5 class="cyber-step-title mb-0">VIPayment API Product Table</h5>
-                    <small class="text-muted" id="apiSummaryText" style="font-size: 0.78rem;">Klik "Get Product from API" untuk memuat daftar produk</small>
+                    <small class="text-muted" id="apiSummaryText" style="font-size: 0.78rem;">Klik "Get Product from API" untuk memuat seluruh daftar produk</small>
                 </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <select id="status_filter" class="form-select form-select-sm" style="width: auto; min-width: 145px;" onchange="renderProductTable()">
-                    <option value="all">Semua Status</option>
-                    <option value="available">available</option>
-                    <option value="empty">empty</option>
-                </select>
                 <button type="button" id="btnExportCsv" class="btn btn-sm btn-outline-info px-3" onclick="exportApiProducts('csv')" disabled>
-                    <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+                    <i class="fa-solid fa-file-csv me-1"></i> Export CSV <span id="exportCsvCount" class="badge bg-info text-dark ms-1 d-none">0</span>
                 </button>
                 <button type="button" id="btnExportExcel" class="btn btn-sm btn-success px-3" onclick="exportApiProducts('xlsx')" disabled>
-                    <i class="fa-solid fa-file-excel me-1"></i> Export Excel
+                    <i class="fa-solid fa-file-excel me-1"></i> Export Excel <span id="exportExcelCount" class="badge bg-light text-dark ms-1 d-none">0</span>
                 </button>
             </div>
         </div>
-        <div class="card-body p-3 p-md-4 table-responsive">
-            <table id="apiProductTable" class="table table-hover align-middle text-white w-100">
-                <thead class="table-light">
-                    <tr>
-                        <th>product_code</th>
-                        <th>product_name</th>
-                        <th>product_item</th>
-                        <th>cost_price</th>
-                        <th>price</th>
-                        <th>reseller_price</th>
-                        <th>status</th>
-                    </tr>
-                </thead>
-                <tbody id="apiProductTableBody"></tbody>
-            </table>
+        <div class="card-body p-3 p-md-4">
+            <!-- Manual Table Filters -->
+            <div class="row g-2 align-items-end mb-3 pb-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+                <div class="col-lg-4 col-md-6">
+                    <label for="product_name_filter" class="form-label small fw-semibold text-light mb-1">
+                        <i class="fa-solid fa-gamepad text-pink me-1"></i> Filter Game / Product Name
+                    </label>
+                    <select id="product_name_filter" class="form-select form-select-sm" onchange="applyTableFilters()" disabled>
+                        <option value="">Semua Game / Product Name</option>
+                    </select>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <label for="product_name_search" class="form-label small fw-semibold text-light mb-1">
+                        <i class="fa-solid fa-filter text-pink me-1"></i> Cari Manual Game / Product Name
+                    </label>
+                    <input type="text" id="product_name_search" class="form-control form-control-sm" placeholder="Ketik game / product_name (misal: Mobile Legends)..." oninput="applyTableFilters()" disabled>
+                </div>
+                <div class="col-lg-2 col-md-6">
+                    <label for="status_filter" class="form-label small fw-semibold text-light mb-1">Status</label>
+                    <select id="status_filter" class="form-select form-select-sm" onchange="applyTableFilters()">
+                        <option value="all">Semua Status</option>
+                        <option value="available">available</option>
+                        <option value="empty">empty</option>
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-6">
+                    <button type="button" id="btnResetFilter" class="btn btn-sm btn-outline-danger w-100" onclick="resetTableFilters()" disabled>
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset Filter
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table id="apiProductTable" class="table table-hover align-middle text-white w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th>product_code</th>
+                            <th>product_name</th>
+                            <th>product_item</th>
+                            <th>cost_price</th>
+                            <th>price</th>
+                            <th>reseller_price</th>
+                            <th>status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="apiProductTableBody"></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -144,6 +138,7 @@
         @csrf
         <input type="hidden" name="format" id="export_format">
         <input type="hidden" name="category" id="export_category">
+        <input type="hidden" name="filter" id="export_filter">
         <input type="hidden" name="rows" id="export_rows">
     </form>
 
@@ -154,7 +149,7 @@
                 <span class="cyber-step-number"><i class="fa-solid fa-file-import"></i></span>
                 <div>
                     <h5 class="cyber-step-title">Simpan ke Database (Bulk Import)</h5>
-                    <small class="text-muted" style="font-size: 0.78rem;">Data produk berstatus <code>available</code> otomatis disiapkan dalam format bulk (maks. 60 baris per simpan)</small>
+                    <small class="text-muted" style="font-size: 0.78rem;">Data produk berstatus <code>available</code> sesuai filter yang diterapkan otomatis disiapkan dalam format bulk</small>
                 </div>
             </div>
         </div>
@@ -195,17 +190,8 @@
     <script>
         var rawApiProducts = [];
         var computedApiProducts = [];
-
-        function updateFilterPlaceholder() {
-            var kategori = $('#kategori').val();
-            var placeholders = {
-                'game-streaming': 'Kosongkan untuk semua, misal: Mobile Legends A',
-                'prepaid': 'Kosongkan untuk semua, misal: pulsa-reguler atau TELKOMSEL',
-                'postpaid': 'Kosongkan untuk semua, misal: PLN PASCABAYAR',
-                'sosmed': 'Kosongkan untuk semua, misal: Instagram Followers'
-            };
-            $('#filter_value').attr('placeholder', placeholders[kategori] || 'Filter value...');
-        }
+        var apiDataTable = null;
+        var lastBulkSyncKey = null;
 
         function escapeHtml(text) {
             if (text === null || text === undefined) return '';
@@ -250,6 +236,7 @@
                 var productName = (v.brand !== undefined && v.brand !== null && v.brand !== '')
                     ? v.brand
                     : (v.game || v.category || v.type || '');
+                var gameName = (v.game !== undefined && v.game !== null) ? String(v.game) : '';
                 var productItem = v.name ?? '';
                 var costPrice = resolveCostPrice(v, tier);
                 var price = hasMarkup
@@ -265,6 +252,7 @@
                 return {
                     product_code: String(code),
                     product_name: String(productName),
+                    game: gameName,
                     product_item: String(productItem),
                     cost_price: costPrice,
                     price: price,
@@ -274,39 +262,136 @@
             });
         }
 
-        function getFilteredProducts() {
-            var statusFilter = $('#status_filter').val() || 'all';
-            var searchTerm = '';
-            if ($.fn.DataTable.isDataTable('#apiProductTable')) {
-                searchTerm = ($('#apiProductTable').DataTable().search() || '').trim().toLowerCase();
+        function populateProductNameFilter(preserveSelection) {
+            var select = $('#product_name_filter');
+            var searchInput = $('#product_name_search');
+            var currentVal = preserveSelection ? (select.val() || '') : '';
+            var counts = {};
+
+            computedApiProducts.forEach(function(row) {
+                var key = (row.product_name || row.game || '').trim();
+                if (key === '') return;
+                counts[key] = (counts[key] || 0) + 1;
+            });
+
+            var names = Object.keys(counts).sort(function(a, b) {
+                return a.localeCompare(b, undefined, { sensitivity: 'base' });
+            });
+
+            select.empty();
+            select.append($('<option>', {
+                value: '',
+                text: 'Semua Game / Product Name (' + names.length + ')'
+            }));
+
+            names.forEach(function(name) {
+                select.append($('<option>', {
+                    value: name,
+                    text: name + ' (' + counts[name] + ')'
+                }));
+            });
+
+            if (preserveSelection && currentVal !== '' && Object.prototype.hasOwnProperty.call(counts, currentVal)) {
+                select.val(currentVal);
+            } else {
+                select.val('');
             }
 
+            var hasAny = computedApiProducts.length > 0;
+            select.prop('disabled', !hasAny);
+            searchInput.prop('disabled', !hasAny);
+            if (!preserveSelection) {
+                searchInput.val('');
+            }
+        }
+
+        function getBaseFilteredProducts() {
+            var selectedName = ($('#product_name_filter').val() || '').trim();
+            var nameSearchRaw = ($('#product_name_search').val() || '').trim().toLowerCase();
+            var nameTokens = nameSearchRaw !== '' ? nameSearchRaw.split(/\s+/) : [];
+            var statusFilter = $('#status_filter').val() || 'all';
+
             return computedApiProducts.filter(function(row) {
-                if (statusFilter !== 'all' && row.status.toLowerCase() !== statusFilter.toLowerCase()) {
-                    return false;
-                }
-                if (searchTerm !== '') {
-                    var hay = (
-                        row.product_code + ' ' +
-                        row.product_name + ' ' +
-                        row.product_item + ' ' +
-                        row.cost_price + ' ' +
-                        row.price + ' ' +
-                        row.reseller_price + ' ' +
-                        row.status
-                    ).toLowerCase();
-                    if (hay.indexOf(searchTerm) === -1) {
+                if (selectedName !== '') {
+                    var rowName = (row.product_name || '').trim();
+                    var rowGame = (row.game || '').trim();
+                    if (rowName !== selectedName && rowGame !== selectedName) {
                         return false;
                     }
                 }
+
+                if (nameTokens.length > 0) {
+                    var nameHay = ((row.product_name || '') + ' ' + (row.game || '')).toLowerCase();
+                    for (var i = 0; i < nameTokens.length; i++) {
+                        if (nameHay.indexOf(nameTokens[i]) === -1) {
+                            return false;
+                        }
+                    }
+                }
+
+                if (statusFilter !== 'all' && row.status.toLowerCase() !== statusFilter.toLowerCase()) {
+                    return false;
+                }
+
                 return true;
             });
         }
 
-        function syncBulkTextarea() {
+        function toExportRow(row) {
+            return {
+                product_code: row.product_code,
+                product_name: row.product_name,
+                product_item: row.product_item,
+                cost_price: row.cost_price,
+                price: row.price,
+                reseller_price: row.reseller_price,
+                status: row.status
+            };
+        }
+
+        function getFilteredProducts() {
+            if (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable')) {
+                return apiDataTable
+                    .rows({ search: 'applied', order: 'applied' })
+                    .data()
+                    .toArray()
+                    .map(toExportRow);
+            }
+            return getBaseFilteredProducts().map(toExportRow);
+        }
+
+        function hasActiveFilters() {
+            var selectedName = ($('#product_name_filter').val() || '').trim();
+            var nameSearch = ($('#product_name_search').val() || '').trim();
+            var statusFilter = $('#status_filter').val() || 'all';
+            var dtSearch = (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable'))
+                ? (apiDataTable.search() || '').trim()
+                : '';
+            return selectedName !== '' || nameSearch !== '' || statusFilter !== 'all' || dtSearch !== '';
+        }
+
+        function getActiveFilterSlug() {
+            var parts = [];
+            var selectedName = ($('#product_name_filter').val() || '').trim();
+            var nameSearch = ($('#product_name_search').val() || '').trim();
+            var statusFilter = $('#status_filter').val() || 'all';
+            var dtSearch = (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable'))
+                ? (apiDataTable.search() || '').trim()
+                : '';
+
+            if (selectedName !== '') parts.push(selectedName);
+            if (nameSearch !== '' && nameSearch.toLowerCase() !== selectedName.toLowerCase()) parts.push(nameSearch);
+            if (statusFilter !== 'all') parts.push(statusFilter);
+            if (dtSearch !== '') parts.push(dtSearch);
+
+            return parts.join('-');
+        }
+
+        function syncBulkTextarea(rows) {
+            var sourceRows = Array.isArray(rows) ? rows : getFilteredProducts();
             var bulkLines = [];
-            computedApiProducts.forEach(function(row) {
-                if (row.status.toLowerCase() === 'empty') {
+            sourceRows.forEach(function(row) {
+                if (String(row.status).toLowerCase() === 'empty') {
                     return;
                 }
                 bulkLines.push(
@@ -321,84 +406,192 @@
             $('#bulk').val(bulkLines.join('\n'));
         }
 
-        function renderProductTable() {
-            var currentSearch = '';
-            if ($.fn.DataTable.isDataTable('#apiProductTable')) {
-                currentSearch = $('#apiProductTable').DataTable().search() || '';
-                $('#apiProductTable').DataTable().destroy();
-            }
-
-            var statusFilter = $('#status_filter').val() || 'all';
-            var rowsToRender = computedApiProducts.filter(function(row) {
-                if (statusFilter === 'all') return true;
-                return row.status.toLowerCase() === statusFilter.toLowerCase();
-            });
+        function updateFilteredState(forceBulkSync) {
+            var filteredRows = getFilteredProducts();
+            var totalCount = computedApiProducts.length;
+            var filteredCount = filteredRows.length;
 
             var availableCount = 0;
             var emptyCount = 0;
-            computedApiProducts.forEach(function(row) {
-                if (row.status.toLowerCase() === 'available') {
+            filteredRows.forEach(function(row) {
+                if (String(row.status).toLowerCase() === 'available') {
                     availableCount++;
                 } else {
                     emptyCount++;
                 }
             });
 
-            var html = '';
-            rowsToRender.forEach(function(row) {
-                var isAvailable = row.status.toLowerCase() === 'available';
-                var statusBadge = isAvailable
-                    ? '<span class="badge rounded-pill bg-success px-3 py-1">' + escapeHtml(row.status) + '</span>'
-                    : '<span class="badge rounded-pill bg-danger px-3 py-1">' + escapeHtml(row.status) + '</span>';
+            var hasExportable = filteredCount > 0;
+            $('#btnExportCsv').prop('disabled', !hasExportable);
+            $('#btnExportExcel').prop('disabled', !hasExportable);
+            $('#btnResetFilter').prop('disabled', totalCount === 0 || !hasActiveFilters());
 
-                html += '<tr>'
-                    + '<td><code>' + escapeHtml(row.product_code) + '</code></td>'
-                    + '<td class="fw-semibold text-white">' + escapeHtml(row.product_name) + '</td>'
-                    + '<td class="text-light">' + escapeHtml(row.product_item) + '</td>'
-                    + '<td class="text-muted" data-order="' + row.cost_price + '">' + formatRupiah(row.cost_price) + '</td>'
-                    + '<td class="fw-bold text-white" data-order="' + row.price + '">' + formatRupiah(row.price) + '</td>'
-                    + '<td class="fw-bold text-pink-light" data-order="' + row.reseller_price + '">' + formatRupiah(row.reseller_price) + '</td>'
-                    + '<td>' + statusBadge + '</td>'
-                    + '</tr>';
-            });
+            if (totalCount > 0) {
+                $('#exportCsvCount').text(filteredCount).removeClass('d-none');
+                $('#exportExcelCount').text(filteredCount).removeClass('d-none');
+            } else {
+                $('#exportCsvCount').text('0').addClass('d-none');
+                $('#exportExcelCount').text('0').addClass('d-none');
+            }
 
-            $('#apiProductTableBody').html(html);
+            if (totalCount > 0) {
+                var filterBadges = [];
+                var selectedName = ($('#product_name_filter').val() || '').trim();
+                var nameSearch = ($('#product_name_search').val() || '').trim();
+                var statusFilter = $('#status_filter').val() || 'all';
+                var dtSearch = (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable'))
+                    ? (apiDataTable.search() || '').trim()
+                    : '';
 
-            $('#apiProductTable').DataTable({
+                if (selectedName !== '') filterBadges.push('Game/Product: "' + selectedName + '"');
+                if (nameSearch !== '') filterBadges.push('Cari: "' + nameSearch + '"');
+                if (statusFilter !== 'all') filterBadges.push('Status: ' + statusFilter);
+                if (dtSearch !== '') filterBadges.push('Search: "' + dtSearch + '"');
+
+                var summary = 'Menampilkan ' + filteredCount + ' dari ' + totalCount + ' produk (' + availableCount + ' available, ' + emptyCount + ' empty)';
+                if (filterBadges.length > 0) {
+                    summary += ' | Filter aktif: ' + filterBadges.join(', ');
+                }
+                $('#apiSummaryText').text(summary);
+            } else {
+                $('#apiSummaryText').text('Klik "Get Product from API" untuk memuat seluruh daftar produk');
+            }
+
+            var dtSearchKey = (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable'))
+                ? (apiDataTable.search() || '')
+                : '';
+            var syncKey = [
+                $('#product_name_filter').val() || '',
+                $('#product_name_search').val() || '',
+                $('#status_filter').val() || 'all',
+                dtSearchKey,
+                filteredCount,
+                totalCount
+            ].join('|');
+
+            if (forceBulkSync || syncKey !== lastBulkSyncKey) {
+                lastBulkSyncKey = syncKey;
+                syncBulkTextarea(filteredRows);
+            }
+        }
+
+        function ensureApiDataTable(rowsToRender) {
+            if (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable')) {
+                apiDataTable.clear();
+                apiDataTable.rows.add(rowsToRender);
+                apiDataTable.draw();
+                return;
+            }
+
+            if ($.fn.DataTable.isDataTable('#apiProductTable')) {
+                $('#apiProductTable').DataTable().destroy();
+            }
+            $('#apiProductTableBody').empty();
+
+            apiDataTable = $('#apiProductTable').DataTable({
+                data: rowsToRender,
+                deferRender: true,
                 pageLength: 25,
+                lengthMenu: [10, 25, 50, 100, 250],
                 order: [],
                 autoWidth: false,
-                search: {
-                    search: currentSearch
-                },
+                columns: [
+                    {
+                        data: 'product_code',
+                        render: function(data, type) {
+                            return type === 'display' ? '<code>' + escapeHtml(data) + '</code>' : data;
+                        }
+                    },
+                    {
+                        data: 'product_name',
+                        className: 'fw-semibold text-white',
+                        render: function(data, type) {
+                            return type === 'display' ? escapeHtml(data) : data;
+                        }
+                    },
+                    {
+                        data: 'product_item',
+                        className: 'text-light',
+                        render: function(data, type) {
+                            return type === 'display' ? escapeHtml(data) : data;
+                        }
+                    },
+                    {
+                        data: 'cost_price',
+                        className: 'text-muted',
+                        render: function(data, type) {
+                            return type === 'display' ? formatRupiah(data) : data;
+                        }
+                    },
+                    {
+                        data: 'price',
+                        className: 'fw-bold text-white',
+                        render: function(data, type) {
+                            return type === 'display' ? formatRupiah(data) : data;
+                        }
+                    },
+                    {
+                        data: 'reseller_price',
+                        className: 'fw-bold text-pink-light',
+                        render: function(data, type) {
+                            return type === 'display' ? formatRupiah(data) : data;
+                        }
+                    },
+                    {
+                        data: 'status',
+                        render: function(data, type) {
+                            if (type === 'display') {
+                                var isAvailable = String(data).toLowerCase() === 'available';
+                                return isAvailable
+                                    ? '<span class="badge rounded-pill bg-success px-3 py-1">' + escapeHtml(data) + '</span>'
+                                    : '<span class="badge rounded-pill bg-danger px-3 py-1">' + escapeHtml(data) + '</span>';
+                            }
+                            return data;
+                        }
+                    }
+                ],
                 language: {
-                    emptyTable: 'Belum ada data produk dari API.'
+                    emptyTable: 'Belum ada data produk dari API.',
+                    zeroRecords: 'Tidak ada produk yang cocok dengan filter yang diterapkan.'
                 }
             });
 
-            var hasData = rowsToRender.length > 0;
-            $('#btnExportCsv').prop('disabled', !hasData);
-            $('#btnExportExcel').prop('disabled', !hasData);
+            $('#apiProductTable').off('draw.dt.vipFilter').on('draw.dt.vipFilter', function() {
+                updateFilteredState(false);
+            });
+        }
 
-            if (computedApiProducts.length > 0) {
-                $('#apiSummaryText').text(
-                    'Total ' + computedApiProducts.length + ' produk (' + availableCount + ' available, ' + emptyCount + ' empty)'
-                );
-            } else {
-                $('#apiSummaryText').text('Klik "Get Product from API" untuk memuat daftar produk');
+        function renderProductTable(forceBulkSync) {
+            var rowsToRender = getBaseFilteredProducts();
+            ensureApiDataTable(rowsToRender);
+            updateFilteredState(Boolean(forceBulkSync));
+        }
+
+        function applyTableFilters() {
+            if (rawApiProducts.length === 0) return;
+            renderProductTable(false);
+        }
+
+        function resetTableFilters() {
+            $('#product_name_filter').val('');
+            $('#product_name_search').val('');
+            $('#status_filter').val('all');
+            if (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable')) {
+                apiDataTable.search('');
+            }
+            if (rawApiProducts.length > 0) {
+                renderProductTable(true);
             }
         }
 
         function recalculateAndRender() {
             if (rawApiProducts.length === 0) return;
             computeProducts();
-            syncBulkTextarea();
-            renderProductTable();
+            populateProductNameFilter(true);
+            renderProductTable(true);
         }
 
         function getProductApi(el) {
-            var filter_type = $('#filter_type').val();
-            var filter_value = $('#filter_value').val();
             var kategori = $('#kategori').val();
             var btn = $(el);
 
@@ -417,10 +610,6 @@
             $.ajax({
                 url: '/api/services/' + encodeURIComponent(kategori),
                 type: 'GET',
-                data: {
-                    filter_type: filter_type,
-                    filter_value: filter_value
-                },
                 beforeSend: function() {
                     btn.prop('disabled', true);
                     btn.html('<i class="fa-solid fa-spinner fa-spin me-1"></i> Loading...');
@@ -431,10 +620,19 @@
 
                     if (data && data.result) {
                         rawApiProducts = Array.isArray(data.data) ? data.data : [];
+                        $('#status_filter').val('all');
+                        if (apiDataTable && $.fn.DataTable.isDataTable('#apiProductTable')) {
+                            apiDataTable.search('');
+                        }
                         computeProducts();
-                        syncBulkTextarea();
-                        renderProductTable();
-                        $('#result').show();
+                        populateProductNameFilter(false);
+                        renderProductTable(true);
+                        if (computedApiProducts.length > 0) {
+                            $('#result').show();
+                        } else {
+                            $('#result').hide();
+                            $('#apiSummaryText').text('Tidak ada produk ditemukan untuk kategori ini.');
+                        }
                     } else {
                         Swal.fire({
                             icon: 'error',
@@ -470,7 +668,7 @@
                 Swal.fire({
                     icon: 'warning',
                     title: 'Data Kosong',
-                    text: 'Tidak ada data produk untuk diexport.',
+                    text: 'Tidak ada data produk untuk diexport sesuai filter yang diterapkan.',
                     background: '#13131d',
                     color: '#fff',
                     confirmButtonColor: '#ff2a85'
@@ -480,6 +678,7 @@
 
             $('#export_format').val(format);
             $('#export_category').val($('#kategori').val() || 'all');
+            $('#export_filter').val(getActiveFilterSlug());
             $('#export_rows').val(JSON.stringify(rows));
             document.getElementById('exportForm').submit();
         }

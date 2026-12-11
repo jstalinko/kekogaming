@@ -60,6 +60,13 @@ class AdminApiProductsTest extends TestCase
         $response->assertSee('Get API Product', false);
         $response->assertDontSee('Auto Add (API)', false);
         $response->assertDontSee('Auto Add Product (VIP-API)', false);
+        $response->assertDontSee('name="filter_type"', false);
+        $response->assertDontSee('name="filter_value"', false);
+        $response->assertSee('id="product_name_filter"', false);
+        $response->assertSee('id="product_name_search"', false);
+        $response->assertSee('id="status_filter"', false);
+        $response->assertSee('id="btnResetFilter"', false);
+        $response->assertSee('name="filter"', false);
         $response->assertSee(route('adminpanel.products.api.export'), false);
     }
 
@@ -175,6 +182,42 @@ class AdminApiProductsTest extends TestCase
         ]);
 
         $response->assertStatus(422);
+    }
+
+    public function test_admin_can_export_filtered_api_products_with_filter_slug_in_filename()
+    {
+        $filteredRows = [$this->sampleRows()[0]];
+
+        $csvResponse = $this->actingAs($this->adminUser())->post('/adminpanel/products/api/export', [
+            'format' => 'csv',
+            'category' => 'game-streaming',
+            'filter' => 'Mobile Legends A-available',
+            'rows' => json_encode($filteredRows),
+        ]);
+
+        $csvResponse->assertStatus(200);
+        $this->assertStringContainsString(
+            'vipayment-products-game-streaming-mobile-legends-a-available-',
+            (string) $csvResponse->headers->get('Content-Disposition')
+        );
+
+        $csvContent = preg_replace('/^\xEF\xBB\xBF/', '', $csvResponse->streamedContent());
+        $lines = array_values(array_filter(preg_split('/\r\n|\n|\r/', trim($csvContent))));
+        $this->assertCount(2, $lines);
+        $this->assertSame(['ML5', 'Mobile Legends A', '5 Diamonds (5 + 0 Bonus)', '1400', '1540', '1463', 'available'], str_getcsv($lines[1]));
+
+        $xlsxResponse = $this->actingAs($this->adminUser())->post('/adminpanel/products/api/export', [
+            'format' => 'xlsx',
+            'category' => 'game-streaming',
+            'filter' => 'Mobile Legends A',
+            'rows' => json_encode($filteredRows),
+        ]);
+
+        $xlsxResponse->assertStatus(200);
+        $this->assertStringContainsString(
+            'vipayment-products-game-streaming-mobile-legends-a-',
+            (string) $xlsxResponse->headers->get('Content-Disposition')
+        );
     }
 
     public function test_bulk_add_can_import_exported_xlsx_and_filter_available_only()

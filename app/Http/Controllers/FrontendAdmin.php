@@ -19,17 +19,73 @@ class FrontendAdmin extends Controller
     }
     public function homeView(Request $request)
     {
-        if($request->filter_month)
-        {
-            $orders = Orders::whereMonth('created_at', $request->filter_month)->orderBy('id','desc')->limit(10)->get();
-        }else{
-            $orders = Orders::orderBy('created_at', 'desc')->limit(10)->get();
+        $filterMonth = $request->filled('filter_month') ? (int) $request->input('filter_month') : null;
+        if ($filterMonth !== null && ($filterMonth < 1 || $filterMonth > 12)) {
+            $filterMonth = null;
         }
-        $data['allOrders'] = Orders::where('status', 'completed')->count();
-        $data['totalIncome'] = "IDR. ". number_format(Orders::where('status', 'completed')->sum('total'));
+
+        $recentOrdersQuery = Orders::with(['user', 'product.service']);
+        if ($filterMonth !== null) {
+            $recentOrdersQuery->whereMonth('created_at', $filterMonth)->orderBy('id', 'desc');
+        } else {
+            $recentOrdersQuery->orderBy('created_at', 'desc');
+        }
+        $orders = $recentOrdersQuery->limit(10)->get();
+
+        $completedOrdersQuery = Orders::with('product')->where('status', 'completed');
+        if ($filterMonth !== null) {
+            $completedOrdersQuery->whereMonth('created_at', $filterMonth);
+        }
+        $completedOrders = $completedOrdersQuery->get();
+
+        $totalGrossIncome = 0;
+        $totalOmzet = 0;
+        $totalCost = 0;
+        $totalProfit = 0;
+        $costedRevenue = 0;
+        $costedOrdersCount = 0;
+
+        foreach ($completedOrders as $order) {
+            $total = max(0, (int) $order->total);
+            $fee = max(0, (int) $order->fee);
+            $netRevenue = max(0, $total - $fee);
+            $qty = max(1, (int) $order->quantity);
+
+            $totalGrossIncome += $total;
+            $totalOmzet += $netRevenue;
+
+            if ($order->product !== null && $order->product->cost_price !== null) {
+                $orderCost = max(0, (int) $order->product->cost_price) * $qty;
+                $orderProfit = $netRevenue - $orderCost;
+
+                $totalCost += $orderCost;
+                $totalProfit += $orderProfit;
+                $costedRevenue += $netRevenue;
+                $costedOrdersCount++;
+            }
+        }
+
+        $avgMargin = $costedRevenue > 0
+            ? round(($totalProfit / $costedRevenue) * 100, 2)
+            : 0.0;
+
+        $avgProfitPerOrder = $costedOrdersCount > 0
+            ? (int) round($totalProfit / $costedOrdersCount)
+            : 0;
+
+        $data['allOrders'] = $completedOrders->count();
+        $data['totalIncome'] = "IDR. " . number_format($totalGrossIncome);
         $data['totalUsers'] = User::count();
         $data['orders'] = $orders;
-        return view('admin.home',$data);
+        $data['filterMonth'] = $filterMonth;
+        $data['omzet'] = $totalOmzet;
+        $data['totalCost'] = $totalCost;
+        $data['profit'] = $totalProfit;
+        $data['avgMargin'] = $avgMargin;
+        $data['avgProfitPerOrder'] = $avgProfitPerOrder;
+        $data['costedOrdersCount'] = $costedOrdersCount;
+
+        return view('admin.home', $data);
     }
 
     public function ordersView()

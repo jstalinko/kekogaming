@@ -532,7 +532,16 @@ class ProductsController extends Controller
 
         $categorySlug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', (string) $request->input('category', 'all'));
         $categorySlug = trim((string) $categorySlug, '-') ?: 'all';
-        $baseFilename = 'vipayment-products-' . $categorySlug . '-' . date('Ymd-His');
+
+        $filterSlug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', strtolower((string) $request->input('filter', '')));
+        $filterSlug = trim((string) $filterSlug, '-');
+        if (strlen($filterSlug) > 60) {
+            $filterSlug = rtrim(substr($filterSlug, 0, 60), '-');
+        }
+
+        $baseFilename = 'vipayment-products-' . $categorySlug
+            . ($filterSlug !== '' ? '-' . $filterSlug : '')
+            . '-' . date('Ymd-His');
 
         if ($format === 'csv') {
             return $this->streamCsvExport($normalizedRows, $baseFilename . '.csv');
