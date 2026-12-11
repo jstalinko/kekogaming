@@ -502,9 +502,11 @@
         }
 
         function loadPayment(price) {
+            price = Number(price) || 0;
             $.ajax({
                 url: '/api/payment/channels?amount=' + encodeURIComponent(price),
                 type: 'GET',
+                cache: false,
                 success: function(data) {
                     $(".preloader").hide(100);
                     var channels = (data && Array.isArray(data.data)) ? data.data : [];

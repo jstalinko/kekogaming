@@ -47,17 +47,6 @@ Route::group(['prefix' => '/services'] , function(){
 
 
 Route::group(['prefix' => '/payment'] , function(){
-    Route::get('/channels' , [TriPayController::class , 'channels'])->middleware([
-        \App\Http\Middleware\EncryptCookies::class,
-        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
-        \Illuminate\Session\Middleware\StartSession::class,
-    ]);
-    Route::post('/make' , [TriPayController::class , 'makeTransaction'])->middleware([
-        \App\Http\Middleware\EncryptCookies::class,
-        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
-        \Illuminate\Session\Middleware\StartSession::class,
-        \App\Http\Middleware\VerifyCsrfToken::class,
-    ]);
     Route::get('/detail/{reference}' , [TriPayController::class , 'transactionDetail']);
     Route::get('/check/{reference}' , [TriPayController::class , 'transactionCheck']);
     Route::any('/callback',[TriPayController::class , 'callback']);

@@ -4,6 +4,7 @@ use App\Models\Services;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FrontendUser;
 use App\Http\Controllers\FrontendAdmin;
+use App\Http\Controllers\API\TriPayController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\Crud\ProductsController;
@@ -39,6 +40,8 @@ Route::get('/ref/{code}', [ReferralController::class, 'capture'])->name('referra
 Route::get('/cek-pesanan', [FrontendUser::class, 'cekPesananView']);
 Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
 Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
+Route::get('/api/payment/channels', [TriPayController::class, 'channels']);
+Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction']);
 Route::get('/category/{slug}' , [FrontendUser::class, 'categoryView'])->name('category');
 Route::get('/payment/{invoice}', [FrontendUser::class, 'paymentView'])->name('payment');
 Route::get('/p/{slug}',[FrontendUser::class , 'detailPost']);

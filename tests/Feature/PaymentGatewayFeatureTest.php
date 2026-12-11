@@ -645,4 +645,63 @@ class PaymentGatewayFeatureTest extends TestCase
         ], $payload);
         $dupSigRes->assertStatus(200)->assertJson(['success' => false, 'message' => 'Order not found or already paid']);
     }
+
+    public function test_real_browser_cookie_session_sees_kekowallet_on_channels_and_can_checkout()
+    {
+        $service = $this->createService();
+        $product = $this->createProduct($service, 20000);
+        $user = User::factory()->create([
+            'email' => 'real-cookie-user@example.com',
+            'password' => bcrypt('secret123'),
+            'level' => 'user',
+            'balance' => 150000,
+        ]);
+
+        // Log in via real HTTP POST /auth/login (no actingAs) to get real encrypted session cookie
+        $loginRes = $this->post('/auth/login', [
+            'email' => 'real-cookie-user@example.com',
+            'password' => 'secret123',
+        ]);
+        $loginRes->assertRedirect('dashboard');
+
+        $sessionCookieName = config('session.cookie');
+        $rawCookie = collect($loginRes->headers->getCookies())
+            ->first(fn ($c) => $c->getName() === $sessionCookieName);
+        $this->assertNotNull($rawCookie, 'Expected real encrypted session cookie from login');
+
+        // Reset in-memory auth guard so request MUST authenticate via the encrypted cookie + StartSession
+        auth()->forgetGuards();
+
+        $channelsRes = $this->withUnencryptedCookie($sessionCookieName, $rawCookie->getValue())
+            ->getJson('/api/payment/channels?amount=20000');
+
+        $channelsRes->assertStatus(200)->assertJson([
+            'success' => true,
+            'authenticated' => true,
+            'user_balance' => 150000,
+        ]);
+        $codes = array_column($channelsRes->json('data'), 'code');
+        $this->assertContains('kekowallet', $codes);
+
+        // Also verify real cookie checkout works with kekowallet
+        auth()->forgetGuards();
+
+        $checkoutRes = $this->withUnencryptedCookie($sessionCookieName, $rawCookie->getValue())
+            ->postJson('/api/payment/make', [
+                'pid' => $product->id,
+                'payment_method' => 'kekowallet',
+                'price' => 20000,
+                'amount' => 20000,
+                'fee' => 0,
+                'total' => 20000,
+                'phone' => '081234567890',
+                'data' => ['123456'],
+            ]);
+
+        $checkoutRes->assertStatus(200)->assertJson([
+            'success' => true,
+            'payment_mode' => PaymentGateway::MODE_BALANCE,
+        ]);
+        $this->assertSame(130000, (int) $user->fresh()->balance);
+    }
 }
