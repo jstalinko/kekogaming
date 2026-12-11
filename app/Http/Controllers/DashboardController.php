@@ -269,26 +269,35 @@ class DashboardController extends Controller
 
     public function webSetting(Request $request)
     {
-        if($request->hasFile('web_icon'))
-        {
+        $request->validate([
+            'web_icon' => 'nullable|file|mimes:jpg,jpeg,png,webp,ico|max:1024',
+            'web_logo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        if ($request->hasFile('web_icon')) {
             $image = $request->file('web_icon');
-            $img = $request->web_icon;
-            $image_name = 'icon.'.$img->extension();
+            $ext = strtolower((string) $image->extension());
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'ico'], true)) {
+                return redirect()->back()->withErrors(['web_icon' => 'Format file icon tidak valid.']);
+            }
+            $image_name = 'icon.' . $ext;
             $destinationPath = public_path('/assets');
             $image->move($destinationPath, $image_name);
             $web_icon = $image_name;
-        }else{
+        } else {
             $web_icon = Settings::first()->web_icon;
         }
-        if($request->hasFile('web_logo'))
-        {
+        if ($request->hasFile('web_logo')) {
             $image = $request->file('web_logo');
-            $img = $request->web_logo;
-            $image_name = 'logo.'.$img->extension();
+            $ext = strtolower((string) $image->extension());
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                return redirect()->back()->withErrors(['web_logo' => 'Format file logo tidak valid.']);
+            }
+            $image_name = 'logo.' . $ext;
             $destinationPath = public_path('/assets');
             $image->move($destinationPath, $image_name);
             $web_logo = $image_name;
-        }else{
+        } else {
             $web_logo = Settings::first()->web_logo;
         }
         $data = [

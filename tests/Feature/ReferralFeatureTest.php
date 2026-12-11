@@ -181,6 +181,8 @@ class ReferralFeatureTest extends TestCase
     {
         $referrer = User::factory()->create();
         $buyer = User::factory()->create(['balance' => 200000]);
+        $buyer->pin = bcrypt('123456');
+        $buyer->save();
         $service = $this->createService([
             'referral_commission_type' => 'percentage',
             'referral_commission_value' => 0.3,
@@ -215,6 +217,7 @@ class ReferralFeatureTest extends TestCase
             'total' => 100000,
             'phone' => '08123456789',
             'data' => ['12345'],
+            'pin' => '123456',
             'referral_code' => $referrer->referral_code,
         ]);
         $orderRes->assertStatus(200)->assertJson(['success' => true]);
@@ -235,7 +238,11 @@ class ReferralFeatureTest extends TestCase
 
         // Admin marks order_status as completed -> commission becomes available
         $admin = $this->adminUser();
-        $this->actingAs($admin)->get('/adminpanel/orders/status?type=order&s=completed&id=' . $order->id)
+        $this->actingAs($admin)->post('/adminpanel/orders/status', [
+            'type' => 'order',
+            's' => 'completed',
+            'id' => $order->id,
+        ])
             ->assertRedirect('/adminpanel/orders');
 
         $commission->refresh();

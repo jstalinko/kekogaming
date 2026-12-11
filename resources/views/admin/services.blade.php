@@ -109,9 +109,12 @@
                                     <a href="/adminpanel/services/{{ $ser->id }}/edit" class="btn btn-sm btn-primary">
                                         <i class="fa fa-edit"></i>
                                     </a>
-                                    <a href="/adminpanel/services/{{ $ser->id }}/delete" class="btn btn-sm btn-outline-danger">
-                                        <i class="fa fa-trash"></i>
-                                    </a>
+                                    <form method="POST" action="{{ route('adminpanel.services.delete', $ser->id) }}" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus layanan ini?')">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

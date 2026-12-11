@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -89,5 +90,65 @@ class AuthController extends Controller
             return redirect()->back()->with('error' , 'Old Password incorrect');
         }
 
+    }
+
+    public function savePin(Request $request)
+    {
+        $user = User::findOrFail(auth()->id());
+
+        if ($user->level === 'banned') {
+            abort(403, 'Akun Anda telah diblokir.');
+        }
+
+        $isUpdating = $user->hasPin();
+
+        $rules = [
+            'pin' => ['required', 'digits:6', 'confirmed'],
+        ];
+
+        $messages = [
+            'pin.required' => 'PIN wajib diisi.',
+            'pin.digits' => 'PIN harus terdiri dari 6 digit angka.',
+            'pin.confirmed' => 'Konfirmasi PIN tidak cocok.',
+            'current_password.required' => 'Password akun wajib diisi untuk mengubah PIN.',
+        ];
+
+        if ($isUpdating) {
+            $rules['current_password'] = ['required', 'string'];
+        }
+
+        $validated = $request->validate($rules, $messages);
+
+        if ($isUpdating && !Hash::check($validated['current_password'], $user->password)) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Password akun tidak sesuai.',
+                    'errors' => ['current_password' => ['Password akun tidak sesuai.']],
+                ], 422);
+            }
+
+            return redirect()->back()
+                ->withErrors(['current_password' => 'Password akun tidak sesuai.'])
+                ->with('error', 'Password akun tidak sesuai.');
+        }
+
+        $user->pin = Hash::make($validated['pin']);
+        $user->save();
+
+        RateLimiter::clear('balance-pin:' . $user->id);
+
+        $successMessage = $isUpdating
+            ? 'PIN transaksi berhasil diperbarui.'
+            : 'PIN transaksi berhasil diatur. Anda sekarang dapat bertransaksi menggunakan Saldo Akun.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $successMessage,
+            ], 200);
+        }
+
+        return redirect()->back()->with('success', $successMessage);
     }
 }

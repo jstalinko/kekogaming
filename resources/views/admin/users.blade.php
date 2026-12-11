@@ -179,12 +179,47 @@
                                             Change Level
                                         </button>
                                         <ul class="dropdown-menu">
-                                            <li><a class="dropdown-item" href="/adminpanel/users/level?s=user&id={{ $u->id }}"><i class="fa fa-user text-muted me-2"></i>Set User</a></li>
-                                            <li><a class="dropdown-item" href="/adminpanel/users/level?s=reseller&id={{ $u->id }}"><i class="fa fa-star text-warning me-2"></i>Set Reseller</a></li>
-                                            <li><a class="dropdown-item" href="/adminpanel/users/level?s=admin&id={{ $u->id }}"><i class="fa fa-shield-halved text-pink me-2"></i>Set Admin</a></li>
-                                            <li><a class="dropdown-item text-warning" href="/adminpanel/users/level?s=banned&id={{ $u->id }}"><i class="fa fa-ban me-2"></i>Set Banned</a></li>
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.users.level') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $u->id }}">
+                                                    <input type="hidden" name="s" value="user">
+                                                    <button type="submit" class="dropdown-item"><i class="fa fa-user text-muted me-2"></i>Set User</button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.users.level') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $u->id }}">
+                                                    <input type="hidden" name="s" value="reseller">
+                                                    <button type="submit" class="dropdown-item"><i class="fa fa-star text-warning me-2"></i>Set Reseller</button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.users.level') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $u->id }}">
+                                                    <input type="hidden" name="s" value="admin">
+                                                    <button type="submit" class="dropdown-item"><i class="fa fa-shield-halved text-pink me-2"></i>Set Admin</button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.users.level') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $u->id }}">
+                                                    <input type="hidden" name="s" value="banned">
+                                                    <button type="submit" class="dropdown-item text-warning"><i class="fa fa-ban me-2"></i>Set Banned</button>
+                                                </form>
+                                            </li>
                                             <li><hr class="dropdown-divider" style="border-color: rgba(255,255,255,0.08);"></li>
-                                            <li><a class="dropdown-item text-danger" href="/adminpanel/users/level?s=delete&id={{ $u->id }}" onclick="return confirm('Yakin ingin menghapus user ini?')"><i class="fa fa-trash me-2"></i>Delete User</a></li>
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.users.level') }}" onsubmit="return confirm('Yakin ingin menghapus user ini?')">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $u->id }}">
+                                                    <input type="hidden" name="s" value="delete">
+                                                    <button type="submit" class="dropdown-item text-danger"><i class="fa fa-trash me-2"></i>Delete User</button>
+                                                </form>
+                                            </li>
                                         </ul>
                                     </div>
                                 </td>

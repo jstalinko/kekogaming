@@ -68,7 +68,10 @@
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="/adminpanel/voucher/{{ $v->id }}/edit" class="btn btn-sm btn-primary">Edit</a>
-                                    <a href="/adminpanel/voucher/{{ $v->id }}/delete" class="btn btn-sm btn-outline-danger" onclick="return confirm('Yakin ingin menghapus voucher ini?')">Delete</a>
+                                    <form method="POST" action="{{ route('adminpanel.voucher.delete', $v->id) }}" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus voucher ini?')">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

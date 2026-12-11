@@ -174,19 +174,28 @@ class AdminUsersBulkActionTest extends TestCase
         $target = $this->createUser('Single Target', 'single-target@example.com', 'user');
 
         // Change to banned
-        $this->actingAs($admin)->get('/adminpanel/users/level?s=banned&id=' . $target->id)
+        $this->actingAs($admin)->post('/adminpanel/users/level', [
+            's' => 'banned',
+            'id' => $target->id,
+        ])
             ->assertRedirect('/adminpanel/users')
             ->assertSessionHas('success');
         $this->assertSame('banned', $target->fresh()->level);
 
         // Single delete actually deletes record
-        $this->actingAs($admin)->get('/adminpanel/users/level?s=delete&id=' . $target->id)
+        $this->actingAs($admin)->post('/adminpanel/users/level', [
+            's' => 'delete',
+            'id' => $target->id,
+        ])
             ->assertRedirect('/adminpanel/users')
             ->assertSessionHas('success');
         $this->assertDatabaseMissing('users', ['id' => $target->id]);
 
         // Cannot delete self via single action
-        $this->actingAs($admin)->get('/adminpanel/users/level?s=delete&id=' . $admin->id)
+        $this->actingAs($admin)->post('/adminpanel/users/level', [
+            's' => 'delete',
+            'id' => $admin->id,
+        ])
             ->assertRedirect('/adminpanel/users')
             ->assertSessionHas('error');
         $this->assertDatabaseHas('users', ['id' => $admin->id]);

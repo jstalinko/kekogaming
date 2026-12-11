@@ -68,6 +68,10 @@ class ProductsController extends Controller
                 return redirect('/adminpanel/products/bulk')->with('error', 'File upload gagal diproses.');
             }
 
+            if ((int) $file->getSize() > 5 * 1024 * 1024) {
+                return redirect('/adminpanel/products/bulk')->with('error', 'Ukuran file maksimal 5MB.');
+            }
+
             $ext = strtolower((string) $file->getClientOriginalExtension());
             if (!in_array($ext, ['xlsx', 'csv', 'txt'], true)) {
                 return redirect('/adminpanel/products/bulk')->with('error', 'Format file harus .xlsx atau .csv.');

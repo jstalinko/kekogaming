@@ -64,6 +64,77 @@
                         </div>
                     </div>
 
+                <!-- Transaction PIN Security Card -->
+                @php
+                    $userHasPin = auth()->user()->hasPin();
+                @endphp
+                <div class="cyber-step-card p-3 p-md-4 mb-4" id="pin-setup">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3 pb-3 border-bottom"
+                        style="border-color: rgba(255,255,255,0.08) !important;">
+                        <div>
+                            <span class="badge rounded-pill mb-1" style="background: rgba(255, 42, 133, 0.2); color: #ff7ab8;">
+                                <i class="fa-solid fa-shield-halved me-1"></i> KEAMANAN SALDO AKUN
+                            </span>
+                            <h5 class="fw-bold text-white mb-0">PIN Transaksi (6 Digit)</h5>
+                        </div>
+                        @if ($userHasPin)
+                            <span class="badge rounded-pill px-3 py-2" style="background: rgba(25, 135, 84, 0.2); color: #75b798; border: 1px solid rgba(25, 135, 84, 0.4);">
+                                <i class="fa-solid fa-circle-check me-1"></i> PIN AKTIF
+                            </span>
+                        @else
+                            <span class="badge rounded-pill px-3 py-2" style="background: rgba(255, 193, 7, 0.2); color: #ffda6a; border: 1px solid rgba(255, 193, 7, 0.45);">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i> WAJIB DIATUR
+                            </span>
+                        @endif
+                    </div>
+
+                    @if ($errors->has('pin') || $errors->has('current_password'))
+                        <div class="alert alert-danger py-2 px-3 small rounded-3 border-0 mb-3"
+                            style="background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+                            <i class="fa-solid fa-circle-exclamation me-1"></i>
+                            {{ $errors->first('current_password') ?: $errors->first('pin') }}
+                        </div>
+                    @endif
+
+                    <p class="small text-muted mb-3">
+                        @if ($userHasPin)
+                            PIN 6 digit digunakan untuk mengonfirmasi setiap pembayaran menggunakan <strong class="text-white">Saldo Akun</strong>. Masukkan password akun Anda untuk mengubah PIN.
+                        @else
+                            Anda <strong class="text-warning">wajib mengatur PIN 6 digit</strong> terlebih dahulu agar dapat melakukan pembayaran menggunakan <strong class="text-white">Saldo Akun</strong>.
+                        @endif
+                    </p>
+
+                    <form method="POST" action="{{ route('user.pin.save') }}">
+                        @csrf
+                        <div class="row g-2 align-items-end">
+                            @if ($userHasPin)
+                                <div class="col-md-4">
+                                    <label class="form-label small text-muted mb-1">Password Akun</label>
+                                    <input type="password" name="current_password" class="form-control form-control-sm"
+                                        placeholder="Password saat ini" required>
+                                </div>
+                            @endif
+                            <div class="{{ $userHasPin ? 'col-md-3' : 'col-md-4' }}">
+                                <label class="form-label small text-muted mb-1">{{ $userHasPin ? 'PIN Baru (6 Digit)' : 'PIN Transaksi (6 Digit)' }}</label>
+                                <input type="password" name="pin" class="form-control form-control-sm"
+                                    inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
+                                    placeholder="••••••" autocomplete="new-password" required>
+                            </div>
+                            <div class="{{ $userHasPin ? 'col-md-3' : 'col-md-4' }}">
+                                <label class="form-label small text-muted mb-1">Konfirmasi PIN</label>
+                                <input type="password" name="pin_confirmation" class="form-control form-control-sm"
+                                    inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
+                                    placeholder="••••••" autocomplete="new-password" required>
+                            </div>
+                            <div class="{{ $userHasPin ? 'col-md-2' : 'col-md-4' }}">
+                                <button type="submit" class="btn btn-primary btn-sm w-100 py-2">
+                                    <i class="fa-solid fa-lock me-1"></i> {{ $userHasPin ? 'Ubah PIN' : 'Simpan PIN' }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
                 <!-- Referral & Commission Overview -->
                 <div class="cyber-step-card p-3 p-md-4 mb-4">
                     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3 pb-3 border-bottom"

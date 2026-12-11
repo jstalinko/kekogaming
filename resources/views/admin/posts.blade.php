@@ -49,7 +49,10 @@
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="/adminpanel/posts/{{ $p->id }}/edit" class="btn btn-sm btn-primary">Edit</a>
-                                    <a href="/adminpanel/posts/{{ $p->id }}/delete" class="btn btn-sm btn-outline-danger">Delete</a>
+                                    <form method="POST" action="{{ route('adminpanel.posts.delete', $p->id) }}" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus post ini?')">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

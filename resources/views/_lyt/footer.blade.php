@@ -73,6 +73,21 @@
     </script>
 @endif
 
+@if (auth()->check() && !auth()->user()->hasPin() && !request()->is('adminpanel*'))
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var pinModalEl = document.getElementById('forcePinSetupModal');
+            if (pinModalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                var pinModal = new bootstrap.Modal(pinModalEl, {
+                    backdrop: 'static',
+                    keyboard: false
+                });
+                pinModal.show();
+            }
+        });
+    </script>
+@endif
+
 </body>
 
 </html>

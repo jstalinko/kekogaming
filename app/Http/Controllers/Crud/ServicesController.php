@@ -20,16 +20,23 @@ class ServicesController extends Controller
      */
     public function store(Request $request)
     {
-      // upload images
-       if($request->hasFile('image')){
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
+        ]);
+
+        // upload images
+        if ($request->hasFile('image')) {
             $image = $request->file('image');
-            $img = $request->image;
-            $image_name = Str::slug($request->name).'_'.date('dmY').'.'.$img->extension();
+            $ext = strtolower((string) $image->extension());
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                return redirect()->back()->withErrors(['image' => 'Format gambar tidak valid.']);
+            }
+            $image_name = Str::slug($request->name) . '_' . date('dmY') . '.' . $ext;
             $destinationPath = public_path('/images');
             $image->move($destinationPath, $image_name);
-       }else{
+        } else {
             $image_name = 'default.png';
-       }
+        }
 
 
         $service = new \App\Models\Services;
@@ -70,14 +77,21 @@ class ServicesController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $service = Services::find($id);
-        if($request->hasFile('image')){
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
+        ]);
+
+        $service = Services::findOrFail($id);
+        if ($request->hasFile('image')) {
             $image = $request->file('image');
-            $img = $request->image;
-            $image_name = Str::slug($request->name).'_'.date('dmY').'.'.$img->extension();
+            $ext = strtolower((string) $image->extension());
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                return redirect()->back()->withErrors(['image' => 'Format gambar tidak valid.']);
+            }
+            $image_name = Str::slug($request->name) . '_' . date('dmY') . '.' . $ext;
             $destinationPath = public_path('/images');
             $image->move($destinationPath, $image_name);
-            $service->image = url('images/'.$image_name);
+            $service->image = url('images/' . $image_name);
         }
         $service->name = $request->name;
         $service->category = $request->category;

@@ -109,10 +109,17 @@
                                         {{ $or->status }}
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=pending&type=payment&id={{ $or->id }}">Pending</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=cancelled&type=payment&id={{ $or->id }}">Cancel</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=completed&type=payment&id={{ $or->id }}">Complete</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=processing&type=payment&id={{ $or->id }}">Process</a></li>
+                                        @foreach (['pending' => 'Pending', 'cancelled' => 'Cancel', 'completed' => 'Complete', 'processing' => 'Process'] as $statusValue => $statusLabel)
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.orders.status') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $or->id }}">
+                                                    <input type="hidden" name="type" value="payment">
+                                                    <input type="hidden" name="s" value="{{ $statusValue }}">
+                                                    <button type="submit" class="dropdown-item">{{ $statusLabel }}</button>
+                                                </form>
+                                            </li>
+                                        @endforeach
                                     </ul>
                                 </div>
                             </td>
@@ -122,10 +129,17 @@
                                         {{ $or->order_status }}
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=pending&type=order&id={{ $or->id }}">Pending</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=cancelled&type=order&id={{ $or->id }}">Cancel</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=completed&type=order&id={{ $or->id }}">Complete</a></li>
-                                        <li><a class="dropdown-item" href="/adminpanel/orders/status?s=processing&type=order&id={{ $or->id }}">Process</a></li>
+                                        @foreach (['pending' => 'Pending', 'cancelled' => 'Cancel', 'completed' => 'Complete', 'processing' => 'Process'] as $statusValue => $statusLabel)
+                                            <li>
+                                                <form method="POST" action="{{ route('adminpanel.orders.status') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $or->id }}">
+                                                    <input type="hidden" name="type" value="order">
+                                                    <input type="hidden" name="s" value="{{ $statusValue }}">
+                                                    <button type="submit" class="dropdown-item">{{ $statusLabel }}</button>
+                                                </form>
+                                            </li>
+                                        @endforeach
                                     </ul>
                                 </div>
                             </td>

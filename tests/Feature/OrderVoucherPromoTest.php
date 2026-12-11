@@ -205,6 +205,8 @@ class OrderVoucherPromoTest extends TestCase
 
         // Buyer with insufficient balance (44999 < 45000) -> rejected and promo quota NOT consumed
         $poorBuyer = User::factory()->create(['level' => 'user', 'balance' => 44999]);
+        $poorBuyer->pin = bcrypt('123456');
+        $poorBuyer->save();
         $poorRes = $this->actingAs($poorBuyer)->postJson('/api/payment/make', [
             'pid' => $product->id,
             'payment_method' => 'kekowallet',
@@ -215,6 +217,7 @@ class OrderVoucherPromoTest extends TestCase
             'total' => 45000,
             'phone' => '081234567890',
             'data' => ['123456'],
+            'pin' => '123456',
             'promo_code' => 'SALDO10',
         ]);
         $poorRes->assertStatus(200)->assertJson(['success' => false, 'message' => 'Saldo tidak cukup']);
@@ -223,6 +226,8 @@ class OrderVoucherPromoTest extends TestCase
 
         // Buyer with exact discounted balance (45000) -> succeeds!
         $buyer = User::factory()->create(['level' => 'user', 'balance' => 45000]);
+        $buyer->pin = bcrypt('123456');
+        $buyer->save();
         $okRes = $this->actingAs($buyer)->postJson('/api/payment/make', [
             'pid' => $product->id,
             'payment_method' => 'kekowallet',
@@ -233,6 +238,7 @@ class OrderVoucherPromoTest extends TestCase
             'total' => 45000,
             'phone' => '081234567890',
             'data' => ['123456'],
+            'pin' => '123456',
             'promo_code' => 'saldo10',
         ]);
         $okRes->assertStatus(200)->assertJson([
@@ -363,7 +369,11 @@ class OrderVoucherPromoTest extends TestCase
         $paymentPage->assertSee('Rp. 41.400');
 
         // Cancelling the pending order releases promo quota back to 0
-        $this->actingAs($admin)->get('/adminpanel/orders/status?type=payment&s=cancelled&id=' . $order->id)
+        $this->actingAs($admin)->post('/adminpanel/orders/status', [
+            'type' => 'payment',
+            's' => 'cancelled',
+            'id' => $order->id,
+        ])
             ->assertRedirect('/adminpanel/orders');
         $this->assertSame(0, (int) $promo->fresh()->used);
     }
@@ -500,6 +510,8 @@ class OrderVoucherPromoTest extends TestCase
     {
         $referrer = User::factory()->create(['level' => 'user']);
         $buyer = User::factory()->create(['level' => 'user', 'balance' => 100000]);
+        $buyer->pin = bcrypt('123456');
+        $buyer->save();
 
         $service = $this->createService('refv');
         $service->referral_commission_type = Services::REFERRAL_TYPE_PERCENTAGE;
@@ -524,6 +536,7 @@ class OrderVoucherPromoTest extends TestCase
             'total' => 80000,
             'phone' => '081234567890',
             'data' => ['123456'],
+            'pin' => '123456',
             'promo_code' => $promo->code,
             'referral_code' => $referrer->referral_code,
         ]);

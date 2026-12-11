@@ -318,8 +318,14 @@ class PaymentGatewayFeatureTest extends TestCase
         $service = $this->createService();
         $product = $this->createProduct($service, 50000, 45000);
         $buyer = User::factory()->create(['balance' => 60000, 'level' => 'user']);
+        $buyer->pin = bcrypt('123456');
+        $buyer->save();
         $poorBuyer = User::factory()->create(['balance' => 10000, 'level' => 'user']);
+        $poorBuyer->pin = bcrypt('123456');
+        $poorBuyer->save();
         $reseller = User::factory()->create(['balance' => 50000, 'level' => 'reseller']);
+        $reseller->pin = bcrypt('123456');
+        $reseller->save();
 
         // 1. Guest cannot pay with balance
         $guestAttempt = $this->postJson('/api/payment/make', [
@@ -375,6 +381,7 @@ class PaymentGatewayFeatureTest extends TestCase
             'total' => 50000,
             'phone' => '081234567890',
             'data' => ['123456'],
+            'pin' => '123456',
         ]);
         $poorAttempt->assertStatus(200)->assertJson(['success' => false, 'message' => 'Saldo tidak cukup']);
         $this->assertSame(10000, (int) $poorBuyer->fresh()->balance);
@@ -389,6 +396,7 @@ class PaymentGatewayFeatureTest extends TestCase
             'total' => 50000,
             'phone' => '081234567890',
             'data' => ['123456'],
+            'pin' => '123456',
         ]);
         $validRes->assertStatus(200)->assertJson([
             'success' => true,
@@ -428,6 +436,7 @@ class PaymentGatewayFeatureTest extends TestCase
             'total' => 45000,
             'phone' => '081234567890',
             'data' => ['777888'],
+            'pin' => '123456',
         ]);
         $resellerRes->assertStatus(200)->assertJson(['success' => true]);
         $this->assertSame(5000, (int) $reseller->fresh()->balance);
@@ -542,7 +551,11 @@ class PaymentGatewayFeatureTest extends TestCase
 
         // Admin marks manual payment as completed -> transitions order_status to processing
         $admin = $this->adminUser();
-        $this->actingAs($admin)->get('/adminpanel/orders/status?type=payment&s=completed&id=' . $order->id)
+        $this->actingAs($admin)->post('/adminpanel/orders/status', [
+            'type' => 'payment',
+            's' => 'completed',
+            'id' => $order->id,
+        ])
             ->assertRedirect('/adminpanel/orders');
 
         $order->refresh();
@@ -656,6 +669,8 @@ class PaymentGatewayFeatureTest extends TestCase
             'level' => 'user',
             'balance' => 150000,
         ]);
+        $user->pin = bcrypt('654321');
+        $user->save();
 
         // Log in via real HTTP POST /auth/login (no actingAs) to get real encrypted session cookie
         $loginRes = $this->post('/auth/login', [
@@ -696,6 +711,7 @@ class PaymentGatewayFeatureTest extends TestCase
                 'total' => 20000,
                 'phone' => '081234567890',
                 'data' => ['123456'],
+                'pin' => '654321',
             ]);
 
         $checkoutRes->assertStatus(200)->assertJson([

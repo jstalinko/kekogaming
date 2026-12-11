@@ -14,6 +14,7 @@ use App\Services\ReferralService;
 use Ibnuhalimm\LaravelTripay\Facades\Tripay;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 class TriPayController extends Controller
 {
@@ -56,6 +57,7 @@ class TriPayController extends Controller
             'success' => true,
             'authenticated' => $isLoggedIn,
             'user_balance' => $userBalance,
+            'has_pin' => $isLoggedIn ? auth()->user()->hasPin() : false,
             'data' => $channels,
         ], 200, [], JSON_PRETTY_PRINT);
     }
@@ -335,8 +337,49 @@ class TriPayController extends Controller
         $customerName = auth()->check() ? auth()->user()->name : 'GUEST';
         $email = auth()->check() ? auth()->user()->email : $phone . '@c.us';
 
-        /** MODE 1: USER BALANCE PAYMENT (LOGIN ONLY, ATOMIC LOCK) */
+        /** MODE 1: USER BALANCE PAYMENT (LOGIN ONLY, PIN AUTH, ATOMIC LOCK) */
         if ($gateway->isBalance()) {
+            $authUser = auth()->user();
+            if (!$authUser || !$authUser->hasPin()) {
+                return response()->json([
+                    'success' => false,
+                    'pin_required' => true,
+                    'pin_not_set' => true,
+                    'redirect' => url('/dashboard?setup_pin=1'),
+                    'message' => 'Anda belum mengatur PIN transaksi. Silakan atur PIN di dashboard terlebih dahulu.',
+                ], 200);
+            }
+
+            $rateLimitKey = 'balance-pin:' . $authUser->id;
+            if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
+                $seconds = RateLimiter::availableIn($rateLimitKey);
+                return response()->json([
+                    'success' => false,
+                    'pin_required' => true,
+                    'message' => 'Terlalu banyak percobaan PIN salah. Silakan coba lagi dalam ' . $seconds . ' detik.',
+                ], 429);
+            }
+
+            $inputPin = trim((string) $request->input('pin', ''));
+            if (!preg_match('/^\d{6}$/', $inputPin)) {
+                return response()->json([
+                    'success' => false,
+                    'pin_required' => true,
+                    'message' => 'Masukkan 6 digit PIN transaksi Anda.',
+                ], 200);
+            }
+
+            if (!$authUser->verifyPin($inputPin)) {
+                RateLimiter::hit($rateLimitKey, 300);
+                return response()->json([
+                    'success' => false,
+                    'pin_required' => true,
+                    'message' => 'PIN transaksi salah.',
+                ], 200);
+            }
+
+            RateLimiter::clear($rateLimitKey);
+
             $balanceResult = DB::transaction(function () use (
                 $invoice,
                 $referrer,
@@ -348,7 +391,8 @@ class TriPayController extends Controller
                 $total,
                 $fee,
                 $gateway,
-                $phone
+                $phone,
+                $inputPin
             ) {
                 $user = User::where('id', auth()->id())->lockForUpdate()->first();
                 if (!$user) {
@@ -357,6 +401,21 @@ class TriPayController extends Controller
 
                 if ($user->level === 'banned') {
                     return ['success' => false, 'message' => 'Akun Anda telah diblokir.', 'status_code' => 403];
+                }
+
+                if (!$user->hasPin()) {
+                    return [
+                        'success' => false,
+                        'pin_required' => true,
+                        'pin_not_set' => true,
+                        'redirect' => url('/dashboard?setup_pin=1'),
+                        'message' => 'Anda belum mengatur PIN transaksi. Silakan atur PIN di dashboard terlebih dahulu.',
+                        'status_code' => 200,
+                    ];
+                }
+
+                if (!$user->verifyPin($inputPin)) {
+                    return ['success' => false, 'pin_required' => true, 'message' => 'PIN transaksi salah.', 'status_code' => 200];
                 }
 
                 if ((int) $user->balance < $total) {

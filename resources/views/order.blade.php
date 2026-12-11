@@ -664,6 +664,7 @@
         }
 
         var appliedPromo = null;
+        var userHasPin = false;
 
         function getSelectedItemState() {
             var el = $('input[name=item]:checked');
@@ -844,6 +845,7 @@
                     $(".preloader").hide(100);
                     var channels = (data && Array.isArray(data.data)) ? data.data : [];
                     var userBalance = Number(data && data.user_balance ? data.user_balance : 0);
+                    userHasPin = Boolean(data && data.has_pin);
                     $('#RowPayment').html('');
 
                     if (channels.length === 0) {
@@ -883,6 +885,8 @@
                         var extraNote = '';
                         if (insufficientBalance) {
                             extraNote = '<small class="text-danger d-block mt-1" style="font-size:0.7rem;">Saldo tidak cukup — <a href="/saldo/deposit" class="text-warning fw-semibold text-decoration-underline">Top up saldo sekarang</a></small>';
+                        } else if (isBalance && !userHasPin) {
+                            extraNote = '<small class="text-warning d-block mt-1" style="font-size:0.7rem;"><i class="fa-solid fa-lock me-1"></i>PIN transaksi belum diatur — <a href="/dashboard?setup_pin=1" class="text-white fw-semibold text-decoration-underline">Atur PIN di Dashboard</a></small>';
                         }
 
                         var colClass = isBalance ? 'col-12' : 'col-md-6';
@@ -987,11 +991,12 @@
             return;
         }
 
-        function continueOrder() {
+        function continueOrder(verifiedPin) {
             var pid = $('input[name=item]:checked').data('pid');
             var item = $('input[name=item]:checked').data('item');
             var checkedPaymentEl = $('input[name=payment_method]:checked');
             var payment = checkedPaymentEl.length ? (checkedPaymentEl.val() || checkedPaymentEl.attr('id').replace('btn-', '')) : undefined;
+            var paymentMode = checkedPaymentEl.length ? String(checkedPaymentEl.data('mode') || '') : '';
             var phone = $('#phone').val();
             var product = $('input[name=item]:checked').data('product');
             var originalPrice = Number($('input[name=item]:checked').data('price') || 0);
@@ -1058,6 +1063,66 @@
                 return;
             }
 
+            var isBalancePayment = paymentMode === 'balance' || String(payment || '').toLowerCase() === 'kekowallet';
+            if (errors == 0 && isBalancePayment) {
+                if (!userHasPin) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'PIN Transaksi Wajib Diatur',
+                        text: 'Untuk keamanan pembayaran dengan Saldo Akun, Anda wajib mengatur PIN 6 digit di Dashboard terlebih dahulu.',
+                        showCancelButton: true,
+                        confirmButtonText: '<i class="fa-solid fa-shield-halved me-1"></i> Atur PIN Sekarang',
+                        cancelButtonText: 'Batal',
+                        background: '#13131d',
+                        color: '#fff',
+                        confirmButtonColor: '#ff2a85',
+                        cancelButtonColor: '#3a3a4d'
+                    }).then(function(result) {
+                        if (result.isConfirmed) {
+                            window.location.href = '/dashboard?setup_pin=1';
+                        }
+                    });
+                    return;
+                }
+
+                if (!verifiedPin) {
+                    Swal.fire({
+                        title: 'Masukkan PIN Transaksi',
+                        html: '<p class="small text-muted mb-2">Konfirmasi pembayaran <strong class="text-white">' + rupiah(paymentTotal) + '</strong> menggunakan <strong class="text-warning">Saldo Akun</strong>.</p>',
+                        input: 'password',
+                        inputPlaceholder: '6 digit PIN',
+                        inputAttributes: {
+                            maxlength: 6,
+                            minlength: 6,
+                            inputmode: 'numeric',
+                            pattern: '[0-9]*',
+                            autocomplete: 'one-time-code',
+                            style: 'text-align:center; letter-spacing:0.45em; font-size:1.3rem; font-weight:700;'
+                        },
+                        showCancelButton: true,
+                        confirmButtonText: '<i class="fa-solid fa-lock me-1"></i> Konfirmasi &amp; Bayar',
+                        cancelButtonText: 'Batal',
+                        background: '#13131d',
+                        color: '#fff',
+                        confirmButtonColor: '#ff2a85',
+                        cancelButtonColor: '#3a3a4d',
+                        preConfirm: function(value) {
+                            var pinVal = (value || '').trim();
+                            if (!/^\d{6}$/.test(pinVal)) {
+                                Swal.showValidationMessage('PIN harus terdiri dari 6 digit angka.');
+                                return false;
+                            }
+                            return pinVal;
+                        }
+                    }).then(function(result) {
+                        if (result.isConfirmed && result.value) {
+                            continueOrder(result.value);
+                        }
+                    });
+                    return;
+                }
+            }
+
             var checkoutData = {
                 '_token': '{{ csrf_token() }}',
                 'product': product,
@@ -1071,6 +1136,7 @@
                 'total': paymentTotal,
                 'phone': phone,
                 'data': getdata,
+                'pin': verifiedPin || '',
                 'promo_code': (appliedPromo && String(appliedPromo.pid) === String(pid)) ? appliedPromo.code : '',
                 'referral_code': ($('#referral_code').val() || '').trim().toUpperCase()
             };
@@ -1088,6 +1154,23 @@
                         if (data.success) {
                             window.location.href = '/payment/' + data.invoice;
                             return;
+                        } else if (data.pin_not_set && data.redirect) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'PIN Transaksi Wajib Diatur',
+                                text: data.message,
+                                showCancelButton: true,
+                                confirmButtonText: 'Atur PIN Sekarang',
+                                cancelButtonText: 'Batal',
+                                background: '#13131d',
+                                color: '#fff',
+                                confirmButtonColor: '#ff2a85',
+                                cancelButtonColor: '#3a3a4d'
+                            }).then(function(result) {
+                                if (result.isConfirmed) {
+                                    window.location.href = data.redirect;
+                                }
+                            });
                         } else {
                             Swal.fire({
                                 icon: 'error',
@@ -1099,12 +1182,15 @@
                             });
                         }
                     },
-                    error: function(data) {
+                    error: function(xhr) {
                         $('#submitOrder').html('<i class="fa-solid fa-bolt me-2"></i> Beli Sekarang');
+                        var errMsg = (xhr && xhr.responseJSON && xhr.responseJSON.message)
+                            ? xhr.responseJSON.message
+                            : 'Terjadi kesalahan, silahkan coba lagi!';
                         Swal.fire({
                             icon: 'error',
                             title: 'Oops...',
-                            text: 'Terjadi kesalahan, silahkan coba lagi!',
+                            text: errMsg,
                             background: '#13131d',
                             color: '#fff',
                             confirmButtonColor: '#ff2a85'

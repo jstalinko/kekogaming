@@ -7,6 +7,7 @@ use App\Services\ReferralService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -50,6 +51,16 @@ class User extends Authenticatable
         return $this->hasMany(ReferralWithdrawal::class, 'user_id');
     }
 
+    public function hasPin(): bool
+    {
+        return !empty($this->pin);
+    }
+
+    public function verifyPin(string $pin): bool
+    {
+        return $this->hasPin() && Hash::check($pin, (string) $this->pin);
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -57,6 +68,7 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
+        'pin',
         'remember_token',
     ];
 

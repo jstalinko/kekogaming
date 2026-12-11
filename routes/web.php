@@ -30,9 +30,10 @@ use App\Http\Controllers\ReferralController;
 Route::get('/', [FrontendUser::class, 'index']);
 
 Route::get('/dashboard', [FrontendUser::class, 'homeView'])->middleware('auth');
+Route::post('/dashboard/pin', [AuthController::class, 'savePin'])->middleware(['auth', 'throttle:10,1'])->name('user.pin.save');
 Route::get('/riwayat', [FrontendUser::class, 'riwayatView'])->middleware('auth');
 Route::get('/saldo/deposit', [FrontendUser::class, 'depositView'])->middleware('auth');
-Route::post('/saldo/deposit',[DashboardController::class , 'deposit'])->middleware('auth');
+Route::post('/saldo/deposit', [DashboardController::class, 'deposit'])->middleware(['auth', 'throttle:10,1']);
 Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView'])->middleware('auth');
 Route::get('/referral', [ReferralController::class, 'userIndex'])->middleware('auth')->name('user.referral');
 Route::post('/referral/withdraw', [ReferralController::class, 'userWithdraw'])->middleware('auth')->name('user.referral.withdraw');
@@ -42,8 +43,8 @@ Route::get('/cek-pesanan', [FrontendUser::class, 'cekPesananView']);
 Route::get('/daftar-harga', [FrontendUser::class, 'daftarHargaView']);
 Route::get('/order/{slug}', [FrontendUser::class, 'orderView']);
 Route::get('/api/payment/channels', [TriPayController::class, 'channels']);
-Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction']);
-Route::get('/api/cek-promo', [DashboardController::class, 'cekPromo']);
+Route::post('/api/payment/make', [TriPayController::class, 'makeTransaction'])->middleware('throttle:20,1');
+Route::get('/api/cek-promo', [DashboardController::class, 'cekPromo'])->middleware('throttle:20,1');
 Route::get('/api/games/check', [VipaymentController::class, 'gameCheck'])->middleware('throttle:30,1');
 
 Route::group(['prefix' => 'api', 'middleware' => 'admin'], function () {
@@ -62,12 +63,12 @@ Route::get('/p/{slug}',[FrontendUser::class , 'detailPost']);
 
 Route::group(['prefix' => 'auth'], function () {
     Route::get('/login', [FrontendAdmin::class, 'loginView'])->name('auth.login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
-    Route::get('/register' , [FrontendUser::class , 'registerView'])->name('auth.register');
-    Route::post('/register' , [AuthController::class , 'register'])->name('register');
-    Route::get('/logout' , [AuthController::class , 'logout'])->name('logout');
-    Route::post('/changepass',[AuthController::class , 'changePass'])->middleware('auth');
-    
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
+    Route::get('/register', [FrontendUser::class, 'registerView'])->name('auth.register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register');
+    Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/changepass', [AuthController::class, 'changePass'])->middleware(['auth', 'throttle:5,1']);
+
 });
 
 
@@ -116,26 +117,26 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     /** backend */
     Route::post('/voucher/add', [PromoController::class, 'store']);
     Route::post('/voucher/{id}/edit', [PromoController::class, 'update']);
-    Route::get('/voucher/{id}/delete', [PromoController::class, 'destroy']);
+    Route::post('/voucher/{id}/delete', [PromoController::class, 'destroy'])->name('adminpanel.voucher.delete');
 
-    Route::get('/products/{id}/delete', [ProductsController::class, 'destroy']);
+    Route::post('/products/{id}/delete', [ProductsController::class, 'destroy'])->name('adminpanel.products.delete');
     Route::post('/products/{id}/edit' ,[ProductsController::class , 'update'] );
     Route::post('/products/add', [ProductsController::class, 'store']);
     Route::post('/products/deletecat' , [ProductsController::class , 'destroyCat']);
     Route::post('/products/bulk-delete', [ProductsController::class, 'destroyBulk'])->name('adminpanel.products.bulk_delete');
-    
-    
-    Route::get('/orders/status', [OrdersController::class, 'changeStatus']);
-    Route::get('/services/{id}/delete', [ServicesController::class, 'destroy']);
+
+
+    Route::post('/orders/status', [OrdersController::class, 'changeStatus'])->name('adminpanel.orders.status');
+    Route::post('/services/{id}/delete', [ServicesController::class, 'destroy'])->name('adminpanel.services.delete');
     Route::post('/services/{id}/toggle', [ServicesController::class, 'toggleActive'])->name('adminpanel.services.toggle');
     Route::post('/services/{id}/edit', [ServicesController::class, 'update']);
     Route::post('/services/add', [ServicesController::class, 'store']);
-    
+
     Route::post('/posts/add' , [DashboardController::class , 'addPost']);
     Route::post('/posts/{id}/edit' , [DashboardController::class , 'editPost']);
-    Route::get('/posts/{id}/delete' , [DashboardController::class , 'deletePost']);
-    
-    Route::get('/users/level' , [DashboardController::class , 'userLevelChange']);
+    Route::post('/posts/{id}/delete' , [DashboardController::class , 'deletePost'])->name('adminpanel.posts.delete');
+
+    Route::post('/users/level' , [DashboardController::class , 'userLevelChange'])->name('adminpanel.users.level');
     Route::post('/users/bulk-action', [DashboardController::class, 'userBulkAction'])->name('adminpanel.users.bulk');
     Route::get('/referrals', [ReferralController::class, 'adminIndex'])->name('adminpanel.referrals');
     Route::post('/referrals/withdrawals/{id}/approve', [ReferralController::class, 'adminApproveWithdrawal'])->name('adminpanel.referrals.approve');

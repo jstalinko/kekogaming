@@ -418,6 +418,38 @@
                                     </div>
                                     <button type="submit" class="btn btn-primary w-100">Simpan Password Baru</button>
                                 </form>
+
+                                <hr style="border-color: rgba(255,255,255,0.08);">
+                                <h6 class="fw-bold text-white mb-2">
+                                    <i class="fa-solid fa-shield-halved text-pink me-2"></i>PIN Transaksi Saldo Akun
+                                    @if (auth()->user()->hasPin())
+                                        <span class="badge rounded-pill ms-1" style="background: rgba(25,135,84,0.2); color:#75b798; font-size:0.7rem;">AKTIF</span>
+                                    @else
+                                        <span class="badge rounded-pill ms-1" style="background: rgba(255,193,7,0.2); color:#ffda6a; font-size:0.7rem;">BELUM DIATUR</span>
+                                    @endif
+                                </h6>
+                                <form method="post" action="{{ route('user.pin.save') }}">
+                                    @csrf
+                                    @if (auth()->user()->hasPin())
+                                        <div class="mb-2">
+                                            <label class="form-label small text-muted mb-1">Password Akun</label>
+                                            <input type="password" name="current_password" class="form-control" placeholder="Masukkan password akun" required>
+                                        </div>
+                                    @endif
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small text-muted mb-1">PIN Baru (6 Digit)</label>
+                                            <input type="password" name="pin" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6" placeholder="••••••" autocomplete="new-password" required>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small text-muted mb-1">Konfirmasi PIN</label>
+                                            <input type="password" name="pin_confirmation" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6" placeholder="••••••" autocomplete="new-password" required>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        {{ auth()->user()->hasPin() ? 'Perbarui PIN Transaksi' : 'Simpan PIN Transaksi' }}
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     </div>
@@ -427,3 +459,56 @@
                 </div>
             </div>
         </div>
+
+        @if (auth()->check() && !auth()->user()->hasPin() && !request()->is('adminpanel*'))
+            <!-- Forced PIN Setup Modal (Required before using Saldo Akun) -->
+            <div class="modal fade" id="forcePinSetupModal" tabindex="-1" aria-labelledby="forcePinSetupModalLabel"
+                aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content" style="border: 1px solid rgba(255, 42, 133, 0.45); background: #13131d;">
+                        <div class="modal-header border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
+                            <h5 class="modal-title fw-bold text-white" id="forcePinSetupModalLabel">
+                                <i class="fa-solid fa-shield-halved text-pink me-2"></i>Atur PIN Transaksi Anda
+                            </h5>
+                        </div>
+                        <form method="POST" action="{{ route('user.pin.save') }}">
+                            @csrf
+                            <div class="modal-body p-4">
+                                <div class="p-3 rounded-3 mb-3 small" style="background: rgba(255, 193, 7, 0.12); border: 1px solid rgba(255, 193, 7, 0.35); color: #ffda6a;">
+                                    <i class="fa-solid fa-lock me-1"></i>
+                                    Demi keamanan akun Anda, silakan atur <strong>PIN 6 digit</strong> terlebih dahulu. PIN ini akan diminta setiap kali Anda melakukan pembayaran menggunakan <strong>Saldo Akun</strong>.
+                                </div>
+
+                                @if ($errors->has('pin'))
+                                    <div class="alert alert-danger py-2 px-3 small rounded-3 border-0 mb-3"
+                                        style="background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+                                        <i class="fa-solid fa-circle-exclamation me-1"></i>{{ $errors->first('pin') }}
+                                    </div>
+                                @endif
+
+                                <div class="mb-3">
+                                    <label for="force_pin" class="form-label small text-light fw-semibold">PIN Baru (6 Digit Angka)</label>
+                                    <input type="password" id="force_pin" name="pin" class="form-control text-center fw-bold fs-5"
+                                        style="letter-spacing: 0.45em;" inputmode="numeric" pattern="[0-9]{6}"
+                                        maxlength="6" minlength="6" placeholder="••••••" autocomplete="new-password" required>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="force_pin_confirmation" class="form-label small text-light fw-semibold">Ulangi PIN (6 Digit Angka)</label>
+                                    <input type="password" id="force_pin_confirmation" name="pin_confirmation" class="form-control text-center fw-bold fs-5"
+                                        style="letter-spacing: 0.45em;" inputmode="numeric" pattern="[0-9]{6}"
+                                        maxlength="6" minlength="6" placeholder="••••••" autocomplete="new-password" required>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top d-flex justify-content-between" style="border-color: rgba(255,255,255,0.08) !important;">
+                                <a href="{{ route('logout') }}" class="btn btn-outline-secondary btn-sm">
+                                    <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                                </a>
+                                <button type="submit" class="btn btn-primary px-4">
+                                    <i class="fa-solid fa-check me-1"></i> Simpan PIN &amp; Lanjutkan
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
