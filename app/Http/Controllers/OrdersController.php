@@ -87,15 +87,32 @@ class OrdersController extends Controller
     public function changeStatus(Request $request)
     {
         $order = Orders::find($request->id);
-        if($request->type == 'order'){
-            $order->order_status = $request->s;
+        if (!$order) {
+            return redirect('/adminpanel/orders')->with('error', 'Order tidak ditemukan');
+        }
+
+        $allowedStatuses = ['pending', 'processing', 'completed', 'cancelled'];
+        $status = (string) $request->s;
+        if (!in_array($status, $allowedStatuses, true)) {
+            return redirect('/adminpanel/orders')->with('error', 'Status tidak valid');
+        }
+
+        if ($request->type == 'order') {
+            $order->order_status = $status;
             $order->save();
             return redirect('/adminpanel/orders')->with('success', 'Status Order Berhasil Diubah');
-        }elseif($request->type == 'payment'){
-            $order->status = $request->s;
+        } elseif ($request->type == 'payment') {
+            $previousStatus = $order->status;
+            $order->status = $status;
+            if ($status === 'completed' && $previousStatus !== 'completed' && $order->order_status === 'pending') {
+                $order->order_status = 'processing';
+            } elseif ($status === 'cancelled' && $order->order_status === 'pending') {
+                $order->order_status = 'cancelled';
+            }
             $order->save();
             return redirect('/adminpanel/orders')->with('success', 'Status Payment Berhasil Diubah');
         }
-        
+
+        return redirect('/adminpanel/orders');
     }
 }

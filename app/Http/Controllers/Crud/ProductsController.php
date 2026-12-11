@@ -19,15 +19,37 @@ class ProductsController extends Controller
      */
     public function store(Request $request)
     {
-        $product = new \App\Models\Products;
+        $serviceId = (int) $request->service_id;
+        $providerId = (int) $request->provider_id;
+        $providerItem = trim((string) $request->provider_item);
+        $price = $this->parsePriceInt((string) $request->price);
+        $costPrice = $request->filled('cost_price') ? $this->parsePriceInt((string) $request->cost_price) : null;
+        $resellerPrice = $request->filled('reseller_price') ? $this->parsePriceInt((string) $request->reseller_price) : null;
+
+        $existing = Products::where('service_id', $serviceId)
+            ->where('provider_id', $providerId)
+            ->where('provider_item', $providerItem)
+            ->first();
+
+        if ($existing) {
+            $priceUpdated = $this->syncExistingProductPrices($existing, $price, $costPrice, $resellerPrice);
+
+            if ($priceUpdated) {
+                return redirect('/adminpanel/products/add')->with('success', 'Product already exists. Price updated successfully.');
+            }
+
+            return redirect('/adminpanel/products/add')->with('success', 'Product already exists with the same price. No changes made.');
+        }
+
+        $product = new Products;
         $product->name = $request->name;
         $product->item = $request->item;
-        $product->service_id = $request->service_id;
-        $product->provider_id = $request->provider_id;
-        $product->provider_item = $request->provider_item;
-        $product->price = $this->parsePriceInt((string) $request->price);
-        $product->cost_price = $request->filled('cost_price') ? $this->parsePriceInt((string) $request->cost_price) : null;
-        $product->reseller_price = $request->filled('reseller_price') ? $this->parsePriceInt((string) $request->reseller_price) : null;
+        $product->service_id = $serviceId;
+        $product->provider_id = $providerId;
+        $product->provider_item = $providerItem;
+        $product->price = $price;
+        $product->cost_price = $costPrice;
+        $product->reseller_price = $resellerPrice;
         $product->save();
 
         return redirect('/adminpanel/products/add')->with('success','Product created successfully.');
@@ -35,8 +57,8 @@ class ProductsController extends Controller
 
     public function storeBulk(Request $request)
     {
-        $service_id = $request->service_id;
-        $provider_id = $request->provider_id;
+        $service_id = (int) $request->service_id;
+        $provider_id = (int) $request->provider_id;
         $onlyAvailable = $request->boolean('only_available');
         $itemsToInsert = [];
 
@@ -84,24 +106,99 @@ class ProductsController extends Controller
             }
         }
 
-        $count = 0;
-        DB::transaction(function () use ($itemsToInsert, $service_id, $provider_id, &$count) {
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        DB::transaction(function () use ($itemsToInsert, $service_id, $provider_id, &$created, &$updated, &$skipped) {
+            $existingProducts = Products::where('service_id', $service_id)
+                ->where('provider_id', $provider_id)
+                ->get()
+                ->keyBy(static function (Products $product) {
+                    return trim((string) $product->provider_item);
+                });
+
             foreach ($itemsToInsert as $row) {
+                $providerItem = trim((string) $row['provider_item']);
+                $existing = $existingProducts->get($providerItem);
+
+                if ($existing) {
+                    $priceUpdated = $this->syncExistingProductPrices(
+                        $existing,
+                        (int) $row['price'],
+                        $row['cost_price'],
+                        $row['reseller_price']
+                    );
+
+                    if ($priceUpdated) {
+                        $updated++;
+                    } else {
+                        $skipped++;
+                    }
+                    continue;
+                }
+
                 $product = new Products;
                 $product->service_id = $service_id;
                 $product->provider_id = $provider_id;
-                $product->provider_item = $row['provider_item'];
+                $product->provider_item = $providerItem;
                 $product->name = $row['name'];
                 $product->item = $row['item'];
                 $product->price = $row['price'];
                 $product->cost_price = $row['cost_price'];
                 $product->reseller_price = $row['reseller_price'];
                 $product->save();
-                $count++;
+
+                $existingProducts->put($providerItem, $product);
+                $created++;
             }
         });
 
-        return redirect('/adminpanel/products')->with('success', $count . ' Product created successfully.');
+        if ($updated === 0 && $skipped === 0) {
+            return redirect('/adminpanel/products')->with('success', $created . ' Product created successfully.');
+        }
+
+        $parts = [];
+        if ($created > 0) {
+            $parts[] = $created . ' created';
+        }
+        if ($updated > 0) {
+            $parts[] = $updated . ' price updated';
+        }
+        if ($skipped > 0) {
+            $parts[] = $skipped . ' skipped (already exists)';
+        }
+
+        return redirect('/adminpanel/products')->with('success', 'Bulk import completed: ' . implode(', ', $parts) . '.');
+    }
+
+    /**
+     * Update only changed price fields on an existing product.
+     */
+    private function syncExistingProductPrices(Products $product, int $price, ?int $costPrice, ?int $resellerPrice): bool
+    {
+        $changed = false;
+
+        if ((int) $product->price !== $price) {
+            $product->price = $price;
+            $changed = true;
+        }
+
+        if ($costPrice !== null && ($product->cost_price === null || (int) $product->cost_price !== $costPrice)) {
+            $product->cost_price = $costPrice;
+            $changed = true;
+        }
+
+        if ($resellerPrice !== null && ($product->reseller_price === null || (int) $product->reseller_price !== $resellerPrice)) {
+            $product->reseller_price = $resellerPrice;
+            $changed = true;
+        }
+
+        if ($changed) {
+            $product->save();
+        }
+
+        return $changed;
     }
 
     /**

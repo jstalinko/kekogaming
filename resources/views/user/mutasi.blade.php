@@ -51,11 +51,20 @@
                                         <span class="fw-bold text-pink-light">- {{ rupiah($emot->amount) }}</span>
                                     @endif
                                 </td>
-                                <td class="text-white">{{ $emot->description }}</td>
+                                <td class="text-white">
+                                    {{ $emot->description }}
+                                    @if ($emot->admin_note)
+                                        <small class="d-block text-muted">Catatan admin: {{ $emot->admin_note }}</small>
+                                    @endif
+                                </td>
                                 <td>
-                                    <span class="badge rounded-pill" style="background: rgba(255,42,133,0.16); color: #ff7ab8;">
-                                        {{ strtoupper($emot->status) }}
-                                    </span>
+                                    @if ($emot->status === \App\Models\Mutasi::STATUS_SUCCESS)
+                                        <span class="badge rounded-pill bg-success px-3">SUCCESS</span>
+                                    @elseif ($emot->status === \App\Models\Mutasi::STATUS_FAILED)
+                                        <span class="badge rounded-pill bg-danger px-3">REJECTED</span>
+                                    @else
+                                        <span class="badge rounded-pill bg-warning text-dark px-3">PENDING</span>
+                                    @endif
                                 </td>
                                 <td class="small text-muted">{{ $emot->created_at }}</td>
                             </tr>

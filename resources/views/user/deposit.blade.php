@@ -13,6 +13,22 @@
     </style>
 
     <div class="container py-3">
+        @if (session('success'))
+            <div class="alert alert-success rounded-3 border-0 mb-3 mx-auto" style="max-width: 820px; background: rgba(25, 135, 84, 0.2); color: #75b798;">
+                <i class="fa-solid fa-circle-check me-2"></i>{{ session('success') }}
+            </div>
+        @endif
+        @if (session('error'))
+            <div class="alert alert-danger rounded-3 border-0 mb-3 mx-auto" style="max-width: 820px; background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+                <i class="fa-solid fa-circle-exclamation me-2"></i>{{ session('error') }}
+            </div>
+        @endif
+        @if ($errors->any())
+            <div class="alert alert-danger rounded-3 border-0 mb-3 mx-auto" style="max-width: 820px; background: rgba(220, 53, 69, 0.2); color: #ea868f;">
+                <i class="fa-solid fa-circle-exclamation me-2"></i>{{ $errors->first() }}
+            </div>
+        @endif
+
         <div class="cyber-step-card mx-auto" style="max-width: 820px;">
             <div class="cyber-step-header">
                 <div class="cyber-step-title-group">
@@ -128,6 +144,55 @@
                 </form>
             </div>
         </div>
+
+        @if (isset($deposits) && $deposits->count() > 0)
+            <div class="cyber-step-card mx-auto mt-4" style="max-width: 820px;">
+                <div class="cyber-step-header">
+                    <div class="cyber-step-title-group">
+                        <span class="cyber-step-number"><i class="fa fa-clock-rotate-left"></i></span>
+                        <div>
+                            <h5 class="cyber-step-title">Riwayat Request Deposit Terakhir</h5>
+                            <small class="text-muted" style="font-size: 0.78rem;">Status konfirmasi manual QRIS oleh admin</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-3 p-md-4 table-responsive">
+                    <table class="table table-hover align-middle text-white mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Pengirim (A/N)</th>
+                                <th>Nominal</th>
+                                <th>Total Transfer</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($deposits as $dep)
+                                <tr>
+                                    <td class="small text-muted">{{ $dep->created_at }}</td>
+                                    <td class="text-white">{{ $dep->sender_name ?: '-' }}</td>
+                                    <td class="fw-bold text-white">{{ rupiah($dep->amount) }}</td>
+                                    <td class="fw-bold text-pink-light">{{ rupiah($dep->total_transfer ?? $dep->amount) }}</td>
+                                    <td>
+                                        @if ($dep->status === \App\Models\Mutasi::STATUS_SUCCESS)
+                                            <span class="badge bg-success">APPROVED</span>
+                                        @elseif ($dep->status === \App\Models\Mutasi::STATUS_FAILED)
+                                            <span class="badge bg-danger">REJECTED</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">PENDING</span>
+                                        @endif
+                                        @if ($dep->admin_note)
+                                            <small class="d-block text-muted mt-1">{{ $dep->admin_note }}</small>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection
 

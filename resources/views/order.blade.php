@@ -158,7 +158,7 @@
                             @foreach ($itemList as $product)
                                 @php
                                     if (isReseller()) {
-                                        $price = $product->price - ($product->price - $product->price * 0.05);
+                                        $price = $product->effectiveResellerPrice();
                                         $reseller = '<i class="fa fa-star text-warning me-1"></i>';
                                     } else {
                                         $price = $product->price;
@@ -484,45 +484,90 @@
             return dt.value.toLowerCase();
         }
 
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function rupiah(angka) {
-            var reverse = angka.toString().split('').reverse().join(''),
+            var num = Math.max(0, Math.round(Number(angka) || 0));
+            var reverse = num.toString().split('').reverse().join(''),
                 ribuan = reverse.match(/\d{1,3}/g);
-            ribuan = ribuan.join('.').split('').reverse().join('');
+            ribuan = ribuan ? ribuan.join('.').split('').reverse().join('') : '0';
             return "Rp " + ribuan;
         }
 
         function loadPayment(price) {
             $.ajax({
-                url: '/api/payment/channels',
+                url: '/api/payment/channels?amount=' + encodeURIComponent(price),
                 type: 'GET',
                 success: function(data) {
                     $(".preloader").hide(100);
-                    var d = data.data;
+                    var channels = (data && Array.isArray(data.data)) ? data.data : [];
+                    var userBalance = Number(data && data.user_balance ? data.user_balance : 0);
                     $('#RowPayment').html('');
 
-                    d.forEach(function(d) {
-                        var percentFee = d.total_fee.percent;
-                        var flatFee = d.total_fee.flat;
-                        var totalFee = (price * percentFee) / 100 + flatFee;
-                        const paymentTotal = Math.round(price + totalFee);
-                        if (price < 10000) {
-                            if (d.group !== 'E-Wallet') {
-                                return;
-                            }
+                    if (channels.length === 0) {
+                        $('#RowPayment').html(
+                            '<div class="col-12"><div class="text-center py-4 rounded-3" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255, 42, 133, 0.3);">' +
+                            '<i class="fa-solid fa-circle-exclamation text-pink fs-4 mb-2 d-block"></i>' +
+                            '<span class="text-muted small">Belum ada metode pembayaran aktif yang tersedia untuk nominal ini.</span>' +
+                            '</div></div>'
+                        );
+                        return;
+                    }
+
+                    channels.forEach(function(ch) {
+                        var percentFee = Number(ch.total_fee && ch.total_fee.percent ? ch.total_fee.percent : 0);
+                        var flatFee = Number(ch.total_fee && ch.total_fee.flat ? ch.total_fee.flat : 0);
+                        var totalFee = Math.round(((price * percentFee) / 100) + flatFee);
+                        var paymentTotal = Math.round(price + totalFee);
+
+                        var mode = ch.mode || 'automatic';
+                        var isBalance = mode === 'balance';
+                        var isManual = mode === 'manual';
+                        var insufficientBalance = isBalance && userBalance < paymentTotal;
+
+                        var badgeLabel = isBalance
+                            ? 'Saldo Anda: ' + rupiah(userBalance)
+                            : (isManual ? 'Manual Transfer • ' + escapeHtml(ch.group || 'Manual') : 'Otomatis • ' + escapeHtml(ch.group || 'TriPay'));
+
+                        var logoHtml = ch.icon_url
+                            ? '<img src="' + escapeHtml(ch.icon_url) + '" alt="' + escapeHtml(ch.name) + '">'
+                            : '<i class="fa-solid ' + (isBalance ? 'fa-wallet' : (isManual ? 'fa-building-columns' : 'fa-bolt')) + ' text-pink"></i>';
+
+                        var extraNote = '';
+                        if (insufficientBalance) {
+                            extraNote = '<small class="text-danger d-block" style="font-size:0.68rem;">Saldo tidak cukup — <a href="/saldo/deposit" class="text-pink-light text-decoration-underline">Top up saldo</a></small>';
                         }
+
+                        var codeAttr = escapeHtml(ch.code);
                         var templates =
                             '<div class="col-md-6">' +
-                            '<input type="radio" class="btn-check" name="payment_method" id="btn-' + d.code + '" autocomplete="off" data-fee="' + flatFee + '" data-feepercent="' + percentFee + '">' +
-                            '<label class="btn cyber-payment-label w-100 d-flex align-items-center justify-content-between gap-2" for="btn-' + d.code + '">' +
+                            '<input type="radio" class="btn-check" name="payment_method" id="btn-' + codeAttr + '" value="' + codeAttr + '" autocomplete="off" data-fee="' + flatFee + '" data-feepercent="' + percentFee + '" data-mode="' + escapeHtml(mode) + '"' + (insufficientBalance ? ' disabled' : '') + '>' +
+                            '<label class="btn cyber-payment-label w-100 d-flex align-items-center justify-content-between gap-2' + (insufficientBalance ? ' opacity-50' : '') + '" for="btn-' + codeAttr + '">' +
                             '<div class="d-flex align-items-center gap-2 text-start">' +
-                            '<span class="pay-logo-box"><img src="' + d.icon_url + '" alt="' + d.name + '"></span>' +
-                            '<div><div class="fw-bold text-white" style="font-size:0.82rem;">' + d.name + '</div><small class="text-muted" style="font-size:0.7rem;">Otomatis</small></div>' +
+                            '<span class="pay-logo-box d-inline-flex align-items-center justify-content-center">' + logoHtml + '</span>' +
+                            '<div><div class="fw-bold text-white" style="font-size:0.82rem;">' + escapeHtml(ch.name) + '</div>' +
+                            '<small class="text-muted d-block" style="font-size:0.7rem;">' + badgeLabel + '</small>' +
+                            extraNote +
                             '</div>' +
-                            '<span class="fw-bold text-pink-light" style="font-size:0.86rem;">' + rupiah(paymentTotal) + '</span>' +
+                            '</div>' +
+                            '<span class="fw-bold text-pink-light text-nowrap" style="font-size:0.86rem;">' + rupiah(paymentTotal) + '</span>' +
                             '</label></div>';
 
                         $('#RowPayment').append(templates);
                     });
+                },
+                error: function() {
+                    $(".preloader").hide(100);
+                    $('#RowPayment').html(
+                        '<div class="col-12 text-center py-3 text-danger small">Gagal memuat metode pembayaran. Silakan coba lagi.</div>'
+                    );
                 }
             });
         }
@@ -591,15 +636,15 @@
         function continueOrder() {
             var pid = $('input[name=item]:checked').data('pid');
             var item = $('input[name=item]:checked').data('item');
-            var checkedPayment = $('input[name=payment_method]:checked').attr('id');
-            var payment = checkedPayment ? checkedPayment.replace('btn-', '') : undefined;
+            var checkedPaymentEl = $('input[name=payment_method]:checked');
+            var payment = checkedPaymentEl.length ? (checkedPaymentEl.val() || checkedPaymentEl.attr('id').replace('btn-', '')) : undefined;
             var phone = $('#phone').val();
             var product = $('input[name=item]:checked').data('product');
-            var price = $('input[name=item]:checked').data('price');
-            var flatFee = $('input[name=payment_method]:checked').data('fee');
-            var percentFee = $('input[name=payment_method]:checked').data('feepercent');
-            var totalFee = (price * percentFee) / 100 + flatFee;
-            var paymentTotal = price + totalFee;
+            var price = Number($('input[name=item]:checked').data('price') || 0);
+            var flatFee = Number(checkedPaymentEl.data('fee') || 0);
+            var percentFee = Number(checkedPaymentEl.data('feepercent') || 0);
+            var totalFee = Math.round(((price * percentFee) / 100) + flatFee);
+            var paymentTotal = Math.round(price + totalFee);
 
             var errors = 0;
             var getdata = $('[name="data[]"]').map(function(index, elem) {
@@ -644,6 +689,7 @@
             }
 
             var checkoutData = {
+                '_token': '{{ csrf_token() }}',
                 'product': product,
                 'pid': pid,
                 'item': item,

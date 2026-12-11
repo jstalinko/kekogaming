@@ -8,6 +8,12 @@
         } else {
             $valgame = $order->product?->service?->slug;
         }
+        $paymentGateway = $paymentGateway ?? \App\Models\PaymentGateway::where('code', $order->payment_method)->first();
+        $isManualOrder = str_starts_with((string) $order->reference, 'MANUAL-') || ($paymentGateway && $paymentGateway->isManual());
+        $isBalanceOrder = str_starts_with((string) $order->reference, 'KEKOWALLET')
+            || str_starts_with((string) $order->reference, 'TDYWALLET')
+            || ($paymentGateway && $paymentGateway->isBalance());
+        $itemSubtotal = max(0, (int) $order->total - (int) $order->fee);
     @endphp
     <input type="hidden" id="codegame" value="{{ $valgame }}">
     <input type="hidden" id="data_0" value="{{ @$dd[0] }}">
@@ -70,7 +76,7 @@
                                         </tr>
                                         <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                             <td class="text-muted small py-2">Metode Pembayaran</td>
-                                            <td class="fw-semibold text-end py-2" id="payment_method">{{ $order->payment_method }}</td>
+                                            <td class="fw-semibold text-end py-2" id="payment_method">{{ $paymentGateway?->name ?? $order->payment_method }}</td>
                                         </tr>
                                         <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                                             <td class="text-muted small py-2">Status Pembayaran</td>
@@ -100,7 +106,7 @@
                                 </h6>
                                 <div class="d-flex justify-content-between small text-muted mb-1">
                                     <span>Harga Produk</span>
-                                    <span class="text-white">{{ rupiah($order->product->price) }}</span>
+                                    <span class="text-white">{{ rupiah($itemSubtotal) }}</span>
                                 </div>
                                 <div class="d-flex justify-content-between small text-muted mb-2">
                                     <span>Biaya Merchant</span>
@@ -125,21 +131,75 @@
                                 <i class="fa-solid fa-qrcode text-pink"></i> Instruksi & Kode Pembayaran
                             </h6>
 
-                            <div class="p-3 rounded-3 mb-3 text-center"
-                                style="background: #0d0d15; border: 1px solid rgba(255, 42, 133, 0.25);">
-                                <small class="text-muted d-block mb-1">Metode: <strong class="text-white" id="metode_bayar">{{ $order->payment_method }}</strong></small>
-                                <small class="text-muted d-block mb-2">Nomor Tujuan / Kode Bayar / QRIS:</small>
-                                <div id="pay_code" class="fw-bold fs-5 text-pink-light py-1" style="word-break: break-all;">-</div>
-                            </div>
-
-                            <h6 class="fw-bold text-white small mb-2">
-                                <i class="fa-solid fa-list-check text-pink me-1"></i> Petunjuk Pembayaran
-                            </h6>
-                            <div class="accordion accordion-flush" id="accordionFlushExample">
-                                <div id="petunjuk">
-                                    <div class="text-muted small py-2">Memuat petunjuk pembayaran...</div>
+                            @if ($isBalanceOrder)
+                                <div class="p-4 rounded-3 mb-3 text-center"
+                                    style="background: rgba(25, 135, 84, 0.14); border: 1px solid rgba(25, 135, 84, 0.35);">
+                                    <i class="fa-solid fa-circle-check text-success fs-1 mb-2 d-block"></i>
+                                    <h6 class="fw-bold text-white mb-1">Pembayaran via {{ $paymentGateway?->name ?? 'Saldo Akun' }}</h6>
+                                    <p class="small text-muted mb-0">Saldo akun Anda telah terpotong sebesar <strong class="text-white">{{ rupiah($order->total) }}</strong>. Pesanan sedang diproses.</p>
                                 </div>
-                            </div>
+                            @elseif ($isManualOrder)
+                                <div class="p-3 rounded-3 mb-3 text-center"
+                                    style="background: #0d0d15; border: 1px solid rgba(255, 42, 133, 0.25);">
+                                    <span class="badge rounded-pill mb-2" style="background: rgba(255,42,133,0.18); color: #ff7ab8;">MANUAL TRANSFER</span>
+                                    <small class="text-muted d-block mb-1">Metode: <strong class="text-white" id="metode_bayar">{{ $paymentGateway?->name ?? $order->payment_method }}</strong></small>
+                                    @if ($paymentGateway?->account_number)
+                                        <small class="text-muted d-block mb-1">Nomor Rekening / E-Wallet (klik untuk salin):</small>
+                                        <div id="pay_code" class="fw-bold fs-4 text-pink-light py-1" style="word-break: break-all; cursor: pointer;"
+                                            onclick="coffy('{{ $paymentGateway->account_number }}')">
+                                            {{ $paymentGateway->account_number }} <i class="fa-regular fa-copy fs-6 ms-1"></i>
+                                        </div>
+                                    @endif
+                                    @if ($paymentGateway?->account_name)
+                                        <small class="text-light d-block mb-2">Atas Nama: <strong>{{ $paymentGateway->account_name }}</strong></small>
+                                    @endif
+                                    @if ($paymentGateway?->resolvedQrImageUrl())
+                                        <div class="bg-white d-inline-block p-2 rounded-3 my-2">
+                                            <img src="{{ $paymentGateway->resolvedQrImageUrl() }}" style="max-width: 240px;" class="img-fluid" alt="QRIS Manual">
+                                        </div>
+                                    @endif
+                                    <div class="small text-warning mt-2">
+                                        <i class="fa-solid fa-clock me-1"></i>Transfer tepat <strong>{{ rupiah($order->total) }}</strong>, lalu tunggu verifikasi admin.
+                                    </div>
+                                </div>
+
+                                <h6 class="fw-bold text-white small mb-2">
+                                    <i class="fa-solid fa-list-check text-pink me-1"></i> Petunjuk Pembayaran Manual
+                                </h6>
+                                @php
+                                    $manualSteps = $paymentGateway ? $paymentGateway->instructionSteps() : [];
+                                    if (empty($manualSteps)) {
+                                        $manualSteps = [
+                                            'Transfer tepat sebesar ' . rupiah($order->total) . ' ke rekening / QRIS di atas.',
+                                            'Pastikan nama penerima sudah sesuai sebelum mengkonfirmasi transfer.',
+                                            'Simpan bukti transfer dan tunggu konfirmasi dari admin.',
+                                        ];
+                                    }
+                                @endphp
+                                <div class="p-3 rounded-3 small" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);">
+                                    <ol class="ps-3 mb-0" style="color: #d8d8e8; line-height: 1.7;">
+                                        @foreach ($manualSteps as $step)
+                                            <li>{{ $step }}</li>
+                                        @endforeach
+                                    </ol>
+                                </div>
+                            @else
+                                <div class="p-3 rounded-3 mb-3 text-center"
+                                    style="background: #0d0d15; border: 1px solid rgba(255, 42, 133, 0.25);">
+                                    <small class="text-muted d-block mb-1">Metode: <strong class="text-white" id="metode_bayar">{{ $paymentGateway?->name ?? $order->payment_method }}</strong></small>
+                                    <small class="text-muted d-block mb-2">Nomor Tujuan / Kode Bayar / QRIS:</small>
+                                    <div id="pay_code" class="fw-bold fs-5 text-pink-light py-1" style="word-break: break-all;">-</div>
+                                </div>
+
+                                <h6 class="fw-bold text-white small mb-2">
+                                    <i class="fa-solid fa-list-check text-pink me-1"></i> Petunjuk Pembayaran
+                                </h6>
+                                <div class="accordion accordion-flush" id="accordionFlushExample">
+                                    <div id="petunjuk">
+                                        <div class="text-muted small py-2">Memuat petunjuk pembayaran...</div>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -247,11 +307,13 @@
                 });
             }
 
-            setInterval(checkPayment, 5000);
+            @if ($order->status == 'pending')
+                setInterval(checkPayment, 5000);
+            @endif
             checkNickname();
             checkOrder();
             setInterval(checkOrder, 10000);
-            @if ($order->status == 'pending')
+            @if ($order->status == 'pending' && !$isManualOrder && !$isBalanceOrder)
                 loadPayment();
             @endif
         });

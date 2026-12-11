@@ -368,9 +368,10 @@ class AdminApiProductsTest extends TestCase
             @unlink($tmpCsvAll);
         }
 
-        // Also test CSV upload exported from Get API Product
+        // Also test CSV upload exported from Get API Product with only_available=1
         $csvContent = "\xEF\xBB\xBFproduct_code,product_name,product_item,cost_price,price,reseller_price,status\n"
-            . "PLN20,PLN,\"Token 20.000\",20100,21000,19950,available\n";
+            . "PLN100,PLN,\"Token 100.000\",100100,101000,99950,available\n"
+            . "PLN200,PLN,\"Token 200.000\",200100,201000,199950,empty\n";
         $tmpCsv = tempnam(sys_get_temp_dir(), 'bulk_csv_') . '.csv';
         file_put_contents($tmpCsv, $csvContent);
 
@@ -389,10 +390,14 @@ class AdminApiProductsTest extends TestCase
 
             $this->assertDatabaseHas('products', [
                 'service_id' => $service->id,
-                'provider_item' => 'PLN20',
+                'provider_item' => 'PLN100',
                 'name' => 'PLN',
-                'item' => 'Token 20.000',
-                'price' => 21000,
+                'item' => 'Token 100.000',
+                'price' => 101000,
+            ]);
+            $this->assertDatabaseMissing('products', [
+                'service_id' => $service->id,
+                'provider_item' => 'PLN200',
             ]);
         } finally {
             @unlink($tmpCsv);

@@ -481,49 +481,87 @@ class DashboardController extends Controller
 
     public function deposit(Request $request)
     {
+        $validated = $request->validate([
+            'nominal' => 'required|integer|min:1000',
+            'nama_pengirim' => 'required|string|max:150',
+            'angka_unik' => 'nullable|integer|min:0|max:999',
+        ]);
+
+        $nominal = (int) $validated['nominal'];
+        $uniqueCode = (int) ($validated['angka_unik'] ?? 0);
+        $totalTransfer = $nominal + $uniqueCode;
+        $senderName = trim($validated['nama_pengirim']);
+
         $mod = new \App\Models\Mutasi;
         $mod->user_id = auth()->user()->id;
-        $mod->type = 'in';
-        $mod->amount = $request->nominal;
-        $mod->description = 'Deposit saldo '. rupiah($request->nominal);
-        $mod->status = 'pending';
+        $mod->type = \App\Models\Mutasi::TYPE_IN;
+        $mod->amount = $nominal;
+        $mod->unique_code = $uniqueCode;
+        $mod->total_transfer = $totalTransfer;
+        $mod->sender_name = $senderName;
+        $mod->description = 'Deposit saldo ' . rupiah($nominal) . ' (QRIS - A/N ' . $senderName . ')';
+        $mod->status = \App\Models\Mutasi::STATUS_PENDING;
         $mod->save();
-        $http = new \GuzzleHttp\Client;
-        $params = http_build_query([
-            'k'=>'k-83d6182424b8',
-            't' => 'DEPOSIT SALDO '. auth()->user()->name,
-            'c' => rupiah($request->nominal),
-            'u' => url('/api/deposit-confirm?id='.$mod->id.'&signature='.md5($mod->id.'xdroid'))
-        ]);
-        $srot = $http->get('http://xdroid.net/api/message?'.$params , [
-            'headers' => [
-                'Accept' => 'application/json',
-            ]
-        ]);
-        $srot = json_decode($srot->getBody()->getContents());
 
-        return redirect('/saldo/deposit')->with('success' , 'Deposit berhasil, silahkan tunggu konfirmasi admin');
+        if (!app()->environment('testing')) {
+            try {
+                $http = new \GuzzleHttp\Client(['timeout' => 3]);
+                $params = http_build_query([
+                    'k' => 'k-83d6182424b8',
+                    't' => 'DEPOSIT SALDO ' . auth()->user()->name,
+                    'c' => rupiah($totalTransfer) . ' (A/N ' . $senderName . ')',
+                    'u' => url('/api/deposit-confirm?id=' . $mod->id . '&signature=' . md5($mod->id . 'xdroid')),
+                ]);
+                $http->get('http://xdroid.net/api/message?' . $params, [
+                    'headers' => [
+                        'Accept' => 'application/json',
+                    ],
+                ]);
+            } catch (\Throwable $e) {
+                // External push notification is best-effort; admin can confirm from /adminpanel/deposits
+            }
+        }
+
+        return redirect('/saldo/deposit')->with('success', 'Request deposit sebesar ' . rupiah($nominal) . ' (Total transfer ' . rupiah($totalTransfer) . ') berhasil dikirim. Silahkan tunggu konfirmasi admin.');
     }
 
     public function confirmDeposit(Request $request)
     {
         $sigInput = $request->signature;
         $id = $request->id;
-        $sig = md5($id.'xdroid');
-        
-        if($sigInput == $sig)
-        {
-            $mod = \App\Models\Mutasi::find($id);
-            $mod->status = 'success';
-            $mod->save();
+        $sig = md5($id . 'xdroid');
 
-            $user = User::find($mod->user_id);
-            $user->balance = $user->balance + $mod->amount;
-            $user->save();
+        if ($sigInput == $sig) {
+            $confirmed = DB::transaction(function () use ($id) {
+                $mod = \App\Models\Mutasi::where('id', $id)
+                    ->where('type', \App\Models\Mutasi::TYPE_IN)
+                    ->lockForUpdate()
+                    ->first();
 
-            return response()->json(['status' => 'success' , 'message' => 'Deposit berhasil'], 200, [], JSON_PRETTY_PRINT);
-        }else{
-            return response()->json(['status' => 'error' , 'message' => 'Signature tidak valid'], 200, [], JSON_PRETTY_PRINT);
+                if (!$mod || $mod->status !== \App\Models\Mutasi::STATUS_PENDING) {
+                    return false;
+                }
+
+                $mod->status = \App\Models\Mutasi::STATUS_SUCCESS;
+                $mod->processed_at = now();
+                $mod->save();
+
+                $user = User::where('id', $mod->user_id)->lockForUpdate()->first();
+                if ($user) {
+                    $user->balance = (int) $user->balance + (int) $mod->amount;
+                    $user->save();
+                }
+
+                return true;
+            });
+
+            if (!$confirmed) {
+                return response()->json(['status' => 'error', 'message' => 'Deposit tidak ditemukan atau sudah diproses'], 200, [], JSON_PRETTY_PRINT);
+            }
+
+            return response()->json(['status' => 'success', 'message' => 'Deposit berhasil'], 200, [], JSON_PRETTY_PRINT);
+        } else {
+            return response()->json(['status' => 'error', 'message' => 'Signature tidak valid'], 200, [], JSON_PRETTY_PRINT);
         }
     }
 }

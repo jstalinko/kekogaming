@@ -14,6 +14,28 @@
                         <span class="hide-menu">Orders</span>
                     </a>
                 </li>
+                @php
+                    $pendingDeposits = \App\Models\Mutasi::where('type', \App\Models\Mutasi::TYPE_IN)
+                        ->where('status', \App\Models\Mutasi::STATUS_PENDING)
+                        ->count();
+                @endphp
+                <li class="sidebar-item">
+                    <a class="sidebar-link waves-effect waves-dark" href="{{ route('adminpanel.deposits') }}" aria-expanded="false">
+                        <i class="fa-solid fa-wallet" aria-hidden="true"></i>
+                        <span class="hide-menu">
+                            Deposits
+                            @if ($pendingDeposits > 0)
+                                <span class="badge rounded-pill bg-warning text-dark ms-1">{{ $pendingDeposits }}</span>
+                            @endif
+                        </span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a class="sidebar-link waves-effect waves-dark" href="{{ route('adminpanel.payments') }}" aria-expanded="false">
+                        <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
+                        <span class="hide-menu">Payment Gateway</span>
+                    </a>
+                </li>
                 <li class="sidebar-item">
                     <a class="sidebar-link waves-effect has-arrow waves-dark" href="javascript:void(0)" aria-expanded="false">
                         <i class="fa-solid fa-gamepad" aria-hidden="true"></i>

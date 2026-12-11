@@ -39,7 +39,13 @@ class FrontendUser extends Controller
     }
     public function depositView()
     {
-        return view('user.deposit');
+        $data['deposits'] = \App\Models\Mutasi::where('user_id', auth()->user()->id)
+            ->where('type', \App\Models\Mutasi::TYPE_IN)
+            ->orderBy('id', 'desc')
+            ->limit(10)
+            ->get();
+
+        return view('user.deposit', $data);
     }
     public function mutasiView()
     {
@@ -97,10 +103,11 @@ class FrontendUser extends Controller
         $data['params'] = $request;
         $data['service'] = Services::where('slug',$request->slug)->first();
         $data['order'] = Orders::where('invoice',$request->invoice)->first();
-        if($data['order']->product?->item == null || $data['order']->product?->item == '')
+        if(!$data['order'] || $data['order']->product?->item == null || $data['order']->product?->item == '')
         {
             return redirect('/')->with('error','Produk tidak ditemukan');
         }
+        $data['paymentGateway'] = \App\Models\PaymentGateway::where('code', $data['order']->payment_method)->first();
         return view('payment',$data);
     }
 

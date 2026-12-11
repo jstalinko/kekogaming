@@ -9,6 +9,8 @@ use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\Crud\ProductsController;
 use App\Http\Controllers\Crud\ServicesController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DepositController;
+use App\Http\Controllers\PaymentGatewayController;
 use App\Http\Controllers\PromoController;
 use App\Http\Controllers\ReferralController;
 
@@ -27,9 +29,9 @@ Route::get('/', [FrontendUser::class, 'index']);
 
 Route::get('/dashboard', [FrontendUser::class, 'homeView'])->middleware('auth');
 Route::get('/riwayat',[FrontendUser::class , 'riwayatView']);
-Route::get('/saldo/deposit', [FrontendUser::class, 'depositView']);
-Route::post('/saldo/deposit',[DashboardController::class , 'deposit']);
-Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView']);
+Route::get('/saldo/deposit', [FrontendUser::class, 'depositView'])->middleware('auth');
+Route::post('/saldo/deposit',[DashboardController::class , 'deposit'])->middleware('auth');
+Route::get('/saldo/mutasi' , [FrontendUser::class , 'mutasiView'])->middleware('auth');
 Route::get('/referral', [ReferralController::class, 'userIndex'])->middleware('auth')->name('user.referral');
 Route::post('/referral/withdraw', [ReferralController::class, 'userWithdraw'])->middleware('auth')->name('user.referral.withdraw');
 
@@ -119,6 +121,18 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     Route::get('/referrals', [ReferralController::class, 'adminIndex'])->name('adminpanel.referrals');
     Route::post('/referrals/withdrawals/{id}/approve', [ReferralController::class, 'adminApproveWithdrawal'])->name('adminpanel.referrals.approve');
     Route::post('/referrals/withdrawals/{id}/reject', [ReferralController::class, 'adminRejectWithdrawal'])->name('adminpanel.referrals.reject');
+    Route::get('/deposits', [DepositController::class, 'adminIndex'])->name('adminpanel.deposits');
+    Route::post('/deposits/{id}/approve', [DepositController::class, 'adminApprove'])->name('adminpanel.deposits.approve');
+    Route::post('/deposits/{id}/reject', [DepositController::class, 'adminReject'])->name('adminpanel.deposits.reject');
+
+    Route::get('/payments', [PaymentGatewayController::class, 'index'])->name('adminpanel.payments');
+    Route::get('/payments/add', [PaymentGatewayController::class, 'create'])->name('adminpanel.payments.add');
+    Route::post('/payments/add', [PaymentGatewayController::class, 'store'])->name('adminpanel.payments.store');
+    Route::get('/payments/{id}/edit', [PaymentGatewayController::class, 'edit'])->name('adminpanel.payments.edit');
+    Route::post('/payments/{id}/edit', [PaymentGatewayController::class, 'update'])->name('adminpanel.payments.update');
+    Route::post('/payments/{id}/toggle', [PaymentGatewayController::class, 'toggleActive'])->name('adminpanel.payments.toggle');
+    Route::post('/payments/{id}/delete', [PaymentGatewayController::class, 'destroy'])->name('adminpanel.payments.delete');
+    Route::post('/payments/sync-tripay', [PaymentGatewayController::class, 'syncTripay'])->name('adminpanel.payments.sync');
     Route::post('/websetting',[DashboardController::class , 'webSetting']);
     Route::post('/websetting/banner/save', [DashboardController::class, 'saveBanners']);
     Route::post('/websetting/banner/delete', [DashboardController::class, 'deleteBanner']);
