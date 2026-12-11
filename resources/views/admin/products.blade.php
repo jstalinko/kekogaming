@@ -100,12 +100,20 @@
                     <small class="text-muted" style="font-size: 0.78rem;">Daftar seluruh item nominal top up</small>
                 </div>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <select id="filter_service_id" class="form-select form-select-sm" style="width: auto; min-width: 210px;" onchange="filterProductsByService(this.value)" aria-label="Filter by Services">
+                    <option value="">Semua Services</option>
+                    @foreach ($services as $service)
+                        <option value="{{ $service->id }}" {{ (string) ($selectedServiceId ?? '') === (string) $service->id ? 'selected' : '' }}>
+                            {{ $service->name }} ({{ $service->products_count }})
+                        </option>
+                    @endforeach
+                </select>
                 <a href="{{ route('adminpanel.products.add') }}" class="btn btn-sm btn-primary px-3">
                     <i class="fa fa-plus me-1"></i> Add Product
                 </a>
                 <a href="{{ route('adminpanel.products.addapi') }}" class="btn btn-sm btn-outline-danger px-3">
-                    <i class="fa fa-bolt text-pink me-1"></i> Auto API
+                    <i class="fa fa-bolt text-pink me-1"></i> Get API Product
                 </a>
             </div>
         </div>
@@ -115,10 +123,10 @@
                     <tr>
                         <th>#</th>
                         <th>Services - Product</th>
-                        <th>Price</th>
+                        <th>Price (Cost / Sell / Reseller)</th>
                         <th>Provider</th>
-                        <th>Provider ID</th>
                         <th>Date</th>
+                        <th>Last Updated</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -127,10 +135,25 @@
                         <tr>
                             <td class="text-muted">#{{ $prod->id }}</td>
                             <td class="fw-semibold text-white">{{ $prod->service?->name }} - <span class="text-pink-light">{{ $prod->item }}</span></td>
-                            <td class="fw-bold text-white">{{ rupiah($prod->price) }}</td>
+                            <td data-order="{{ $prod->price }}">
+                                <div class="d-flex flex-column gap-1 small" style="min-width: 170px;">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <span class="text-muted">Cost:</span>
+                                        <span class="text-light">{{ $prod->cost_price !== null ? rupiah($prod->cost_price) : '-' }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <span class="text-muted">Sell:</span>
+                                        <span class="fw-bold text-white">{{ rupiah($prod->price) }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <span class="text-muted">Reseller:</span>
+                                        <span class="fw-bold text-pink-light">{{ rupiah($prod->effectiveResellerPrice()) }}</span>
+                                    </div>
+                                </div>
+                            </td>
                             <td><span class="badge rounded-pill" style="background: rgba(255,42,133,0.16); color: #ff7ab8;">{{ $prod->provider?->name }}</span></td>
-                            <td>{{ $prod->provider_id }}</td>
                             <td class="small text-muted">{{ $prod->created_at }}</td>
+                            <td class="small text-muted">{{ $prod->updated_at }}</td>
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="/adminpanel/products/{{ $prod->id }}/edit" class="btn btn-sm btn-primary">
@@ -151,6 +174,11 @@
 
 @section('js')
     <script>
+        function filterProductsByService(serviceId) {
+            var baseUrl = "{{ route('adminpanel.products') }}";
+            window.location.href = serviceId ? (baseUrl + '?service_id=' + encodeURIComponent(serviceId)) : baseUrl;
+        }
+
         $(document).ready(function() {
             $('#refreshBtn').click(function() {
                 let btn = $('#refreshBtn');

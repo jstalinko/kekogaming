@@ -73,6 +73,7 @@ Route::group(['prefix' => 'adminpanel' , 'middleware' => 'admin'], function () {
     Route::get('/products/add', [FrontendAdmin::class, 'addProductView'])->name('adminpanel.products.add');
     Route::get('/products/bulk', [FrontendAdmin::class, 'addBulkProductView'])->name('adminpanel.products.addbulk');
     Route::get('/products/api', [FrontendAdmin::class, 'addApiProductView'])->name('adminpanel.products.addapi');
+    Route::post('/products/api/export', [ProductsController::class, 'exportApiProducts'])->name('adminpanel.products.api.export');
 
     Route::post('/products/bulk', [ProductsController::class, 'storeBulk']);
 

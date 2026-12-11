@@ -43,7 +43,7 @@
                                     <td class="fw-semibold text-white">{{ $product->item }}</td>
                                     <td class="text-muted">{{ $product->service->name }}</td>
                                     <td class="fw-bold text-white">{{ rupiah($product->price) }}</td>
-                                    <td class="fw-bold text-pink-light">{{ rupiah($product->price - $product->price * 0.05) }}</td>
+                                    <td class="fw-bold text-pink-light">{{ rupiah($product->effectiveResellerPrice()) }}</td>
                                     <td>
                                         <span class="badge rounded-pill bg-primary px-3 py-1">Aktif</span>
                                     </td>

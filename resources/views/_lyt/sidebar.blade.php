@@ -55,7 +55,7 @@
                         <li class="sidebar-item">
                             <a href="{{ route('adminpanel.products.addapi') }}" class="sidebar-link waves-effect waves-dark">
                                 <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-                                <span class="hide-menu">Auto Add (API)</span>
+                                <span class="hide-menu">Get API Product</span>
                             </a>
                         </li>
                         <li class="sidebar-item">

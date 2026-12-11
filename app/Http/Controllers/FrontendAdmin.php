@@ -69,9 +69,17 @@ class FrontendAdmin extends Controller
         $data['isEdit'] = true;
         return view('admin._form_product', $data);
     }
-    public function productsView()
+    public function productsView(Request $request)
     {
-        $data['products'] = Products::all();
+        $selectedServiceId = $request->input('service_id');
+        $query = Products::with(['service', 'provider'])->orderBy('id', 'desc');
+        if ($selectedServiceId !== null && $selectedServiceId !== '') {
+            $query->where('service_id', $selectedServiceId);
+        }
+
+        $data['products'] = $query->get();
+        $data['services'] = Services::withCount('products')->orderBy('name')->get();
+        $data['selectedServiceId'] = $selectedServiceId;
         return view('admin.products', $data);
     }
 

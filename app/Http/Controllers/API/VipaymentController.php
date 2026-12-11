@@ -92,28 +92,71 @@ class VipaymentController extends Controller
     }
 
     /**
+     * Fetch service list from a VIPayment endpoint.
+     *
+     * @param  string  $endPoint
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    private function fetchServiceList(string $endPoint, Request $request)
+    {
+        if (empty($this->API_ID) || empty($this->API_KEY)) {
+            return response()->json([
+                'result' => false,
+                'data' => [],
+                'message' => 'VIP_API_ID atau VIP_API_KEY belum dikonfigurasi.',
+            ], 422);
+        }
+
+        $formParams = [
+            'key' => $this->API_KEY,
+            'sign' => $this->sign(),
+            'type' => 'services',
+        ];
+
+        $filterType = trim((string) $request->input('filter_type', ''));
+        $filterValue = trim((string) $request->input('filter_value', ''));
+
+        if ($filterType !== '') {
+            $formParams['filter_type'] = $filterType;
+        }
+        if ($filterValue !== '') {
+            $formParams['filter_value'] = $filterValue;
+        }
+
+        try {
+            $http = new \GuzzleHttp\Client(['timeout' => 30]);
+            $response = $http->post($this->VIP_URL . $endPoint, [
+                'form_params' => $formParams,
+            ]);
+            $data = json_decode($response->getBody()->getContents(), true);
+
+            if (!is_array($data)) {
+                return response()->json([
+                    'result' => false,
+                    'data' => [],
+                    'message' => 'Invalid response from VIPayment API.',
+                ], 502);
+            }
+
+            return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'result' => false,
+                'data' => [],
+                'message' => 'Gagal menghubungi VIPayment API: ' . $e->getMessage(),
+            ], 502);
+        }
+    }
+
+    /**
      * @method prepaidAll ( services )
      * @param $filterType = default type
      * @return json
      */
     public function prepaidAll(Request $request)
     {
-        $filterType = $request->filter_type;
-        $filterValue = $request->filter_value;
-        $endPoint = 'prepaid';
-        $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'services',
-                'filter_type' => $filterType,
-                'filter_value' => $filterValue
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        return $this->fetchServiceList('prepaid', $request);
     }
 
     /**
@@ -198,23 +241,7 @@ class VipaymentController extends Controller
      */
     public function postpaidAll(Request $request)
     {
-        $filterType = $request->filter_type;
-        $filterValue = $request->filter_value;
-        $endPoint = 'postpaid';
-        $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'services',
-                'filter_type' => $filterType,
-                'filter_value' => $filterValue
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        return $this->fetchServiceList('postpaid', $request);
     }
     /**
      * @method gameValidate ( validate )
@@ -324,22 +351,7 @@ class VipaymentController extends Controller
 
     public function gameAll(Request $request)
     {
-        $filterType = $request->filter_type;
-        $filterValue  = $request->filter_value;
-        $endPoint = 'game-feature';
-        $url = $this->VIP_URL . $endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url, [
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'services',
-                'filter_type' => $filterType,
-                'filter_value' => $filterValue
-            ]
-        ]);
-        $data = json_decode($response->getBody()->getContents(), true);
-        return response()->json($data, 200, [], JSON_PRETTY_PRINT);
+        return $this->fetchServiceList('game-feature', $request);
     }
 
     public function refreshGameAll(Request $request)
@@ -375,27 +387,30 @@ class VipaymentController extends Controller
                         $dihapus++;
                         $check->delete();
                     }elseif($d1['status'] == 'available'){
-                      $harga = $d1['price']['special'];
-                      $percent = $request->percent;
-                        $hargaUpdate = $harga + ($harga * $percent / 100);
-                       $diupdate++;
-                       $up = $check->first();
-                          $up->price = $hargaUpdate;
-                            $up->save();
-
+                        $harga = (float) $d1['price']['special'];
+                        $percent = (float) $request->percent;
+                        $hargaUpdate = (int) round($harga + ($harga * $percent / 100));
+                        $diupdate++;
+                        $up = $check->first();
+                        $up->cost_price = (int) round($harga);
+                        $up->price = $hargaUpdate;
+                        $up->reseller_price = (int) round($hargaUpdate - ($hargaUpdate * 0.05));
+                        $up->save();
                     }
                 }else{
                     if($d1['status'] == 'available')
                     {
                         $ditambah++;
-                        $harga = $d1['price']['special'];
-                        $percent = $request->percent;
-                        $hargaUpdate = $harga + ($harga * $percent / 100);
+                        $harga = (float) $d1['price']['special'];
+                        $percent = (float) $request->percent;
+                        $hargaUpdate = (int) round($harga + ($harga * $percent / 100));
                         $new = new Products;
-                        $new->provider_id =1;
+                        $new->provider_id = 1;
                         $new->service_id = $request->service_id;
                         $new->provider_item = $d1['code'];
+                        $new->cost_price = (int) round($harga);
                         $new->price = $hargaUpdate;
+                        $new->reseller_price = (int) round($hargaUpdate - ($hargaUpdate * 0.05));
                         $new->name = $d1['game'];
                         $new->item = $d1['name'];
                         $new->save();
@@ -414,22 +429,7 @@ class VipaymentController extends Controller
 
      public function sosmedAll(Request $request)
      {
-        $filterType = $request->filter_type;
-        $filterValue = $request->filter_value;
-        $endPoint = 'social-media';
-        $url = $this->VIP_URL .$endPoint;
-        $http = new \GuzzleHttp\Client;
-        $response = $http->post($url,[
-            'form_params' => [
-                'key' => $this->API_KEY,
-                'sign' => $this->sign(),
-                'type' => 'services',
-                'filter_type' => $filterType,
-                'filter_value' => $filterValue
-            ]
-            ]);
-        $data = json_decode($response->getBody()->getContents(),true);
-        return response()->json($data,200,[],JSON_PRETTY_PRINT);
+        return $this->fetchServiceList('social-media', $request);
      }
      /**
       * @method sosmedMake

@@ -24,6 +24,18 @@ class Products extends Model
         return $this->hasMany(Orders::class , 'product_id', 'id');
     }
 
+    /**
+     * Get the effective reseller price, defaulting to a 5% discount from sell price.
+     */
+    public function effectiveResellerPrice(): int
+    {
+        if ($this->reseller_price !== null) {
+            return (int) $this->reseller_price;
+        }
+
+        return (int) round((int) $this->price - ((int) $this->price * 0.05));
+    }
+
     // public function users()
     // {
     //     return $this->hasManyThrough(User::class, Orders::class);

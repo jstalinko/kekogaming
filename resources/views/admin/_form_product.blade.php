@@ -54,16 +54,29 @@
                     </div>
                 </div>
 
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-12">
                         <label for="item" class="form-label small fw-semibold text-light">Item Name</label>
                         <input type="text" name="item" id="item" placeholder="86 Diamond" class="form-control"
                             @if ($isEdit) value="{{ $edit->item }}" @endif>
                     </div>
-                    <div class="col-md-6">
-                        <label for="price" class="form-label small fw-semibold text-light">Price (IDR)</label>
-                        <input type="text" name="price" id="price" placeholder="19000" class="form-control"
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <label for="cost_price" class="form-label small fw-semibold text-light">Cost Price (IDR)</label>
+                        <input type="number" name="cost_price" id="cost_price" placeholder="Opsional, misal: 17500" class="form-control"
+                            @if ($isEdit) value="{{ $edit->cost_price }}" @endif>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="price" class="form-label small fw-semibold text-light">Sell Price (IDR)</label>
+                        <input type="number" name="price" id="price" placeholder="19000" class="form-control"
                             @if ($isEdit) value="{{ $edit->price }}" @endif>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="reseller_price" class="form-label small fw-semibold text-light">Reseller Price (IDR)</label>
+                        <input type="number" name="reseller_price" id="reseller_price" placeholder="Kosong = Sell Price - 5%" class="form-control"
+                            @if ($isEdit) value="{{ $edit->reseller_price }}" @endif>
                     </div>
                 </div>
 
